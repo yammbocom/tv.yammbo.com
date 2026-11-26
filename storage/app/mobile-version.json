@@ -1,10 +1,10 @@
 {
-  "build": 27,
+  "build": 42,
   "version_code": 60507,
-  "version_name": "build 27",
-  "url": "https://github.com/yammbocom/YammboTv-APK-Releases/releases/download/m27/YammboMobile.apk",
-  "size": 46627581,
-  "sha256": "f49df6fa1e5fbefa8a117bac107f18149e61518432477d67ab302f2d51359750",
-  "notes": "Aviso cuando el contenido esta restringido en tu pais, con acceso directo a la VPN.",
-  "mandatory": false
+  "version_name": "build 42",
+  "url": "https://github.com/yammbocom/YammboTv-APK-Releases/releases/download/m42/YammboMobile.apk",
+  "size": 47029066,
+  "sha256": "e5665e825b6102e787f302287be8a8ba68d5546c16e58c1f69f4ffc2d4666aef",
+  "notes": "Nuevo diseno con la portada Ver ahora y textos en espanol. Ver ahora empieza la pelicula sola. TV en vivo con muchos mas canales gratuitos de todo el mundo.",
+  "mandatory": true
 }

@@ -13,12 +13,14 @@
     </form>
 
     <div class="rounded-lg border border-[#262626] bg-[#0a0a0a] overflow-x-auto">
-        <table class="w-full min-w-[720px] text-sm">
+        <table class="w-full min-w-[900px] text-sm">
             <thead>
                 <tr class="border-b border-[#262626] text-left text-xs font-medium text-[#a3a3a3]">
                     <th class="px-5 py-3">ID</th>
                     <th class="px-5 py-3">Nombre</th>
                     <th class="px-5 py-3">Email</th>
+                    <th class="px-5 py-3">País</th>
+                    <th class="px-5 py-3">Aparatos</th>
                     <th class="px-5 py-3">Roles</th>
                     <th class="px-5 py-3">Trial hasta</th>
                     <th class="px-5 py-3">Alta</th>
@@ -31,6 +33,9 @@
                         <td class="px-5 py-3 text-[#a3a3a3]">{{ $user->id }}</td>
                         <td class="px-5 py-3 font-medium">{{ $user->name }}</td>
                         <td class="px-5 py-3 text-[#a3a3a3]">{{ $user->email }}</td>
+                        @php($m = $meta[$user->id] ?? null)
+                        <td class="px-5 py-3 text-[#a3a3a3] whitespace-nowrap">{{ $m && $m['country'] ? \App\Support\PanelStats::countryName($m['country']) : '—' }}</td>
+                        <td class="px-5 py-3 text-[#a3a3a3]">{{ $m ? $m['devices'] : 0 }}</td>
                         <td class="px-5 py-3">
                             @forelse($user->roles as $role)
                                 <span class="inline-block rounded-full bg-[#171717] border border-[#404040] px-2 py-0.5 text-xs text-[#a3a3a3] mr-1">{{ $role->name }}</span>
@@ -46,7 +51,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-5 py-6 text-center text-[#a3a3a3]">Sin resultados.</td></tr>
+                    <tr><td colspan="9" class="px-5 py-6 text-center text-[#a3a3a3]">Sin resultados.</td></tr>
                 @endforelse
             </tbody>
         </table>

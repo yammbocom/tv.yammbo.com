@@ -27,7 +27,9 @@ class UserController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.users.index', compact('users', 'search'));
+        $meta = \App\Support\PanelStats::usersMeta($users->pluck('id')->all());
+
+        return view('admin.users.index', compact('users', 'search', 'meta'));
     }
 
     public function edit(User $user): View
@@ -43,7 +45,11 @@ class UserController extends Controller
             && ($s->ends_at === null || \Carbon\Carbon::parse($s->ends_at)->isFuture())) ?? $subs->first();
         $hasAccess = \App\Http\Controllers\AppTv\AppTvAuthController::isSubscriptionActive($user);
 
-        return view('admin.users.edit', compact('user', 'roles', 'plans', 'sub', 'hasAccess'));
+        $devices = \App\Support\PanelStats::devicesOf($user->id);
+        $topWatched = \App\Support\PanelStats::topOf($user->id);
+        $limits = \App\Support\DeviceGuard::limitsOf($user);
+
+        return view('admin.users.edit', compact('user', 'roles', 'plans', 'sub', 'hasAccess', 'devices', 'topWatched', 'limits'));
     }
 
     public function update(Request $request, User $user): RedirectResponse

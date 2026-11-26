@@ -5,7 +5,7 @@
 @section('content')
     <p class="text-sm text-[#a3a3a3] mb-6 max-w-2xl">
         Un video corto antes de empezar una película o un capítulo. Nunca en TV en vivo ni en tráileres o podcasts.
-        Cada televisor ve como mucho un anuncio cada tantos minutos (ajuste de abajo).
+        Cada televisor ve como mucho un anuncio cada tantos minutos (ajuste de abajo). Solo en la app de TV: la del teléfono no muestra estos anuncios.
     </p>
 
     <div class="max-w-2xl rounded-lg border border-[#262626] bg-[#0a0a0a] p-6 mb-8">

@@ -57,6 +57,7 @@ Route::prefix('app-tv')->group(function () {
     Route::post('profiles/delete', [\App\Http\Controllers\AppTv\TvProfilesController::class, 'delete'])->middleware('throttle:30,1');
     Route::get('ads/next', [\App\Http\Controllers\AppTv\TvAdsController::class, 'next'])->middleware('throttle:60,1');
     Route::post('ads/event', [\App\Http\Controllers\AppTv\TvAdsController::class, 'event'])->middleware('throttle:60,1');
+    Route::post('play', \App\Http\Controllers\AppTv\PlayController::class)->middleware('throttle:30,1');
 });
 
 // Privadas: el dueño sale de la sesión web o del JWT, nunca del request.

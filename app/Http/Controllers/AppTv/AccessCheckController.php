@@ -44,17 +44,29 @@ class AccessCheckController extends Controller
                     $mayRegister = ! $tokenExpired || ! \Illuminate\Support\Facades\DB::table('tv_devices')
                         ->where('user_id', $user->id)->whereNull('revoked_at')->exists();
                     $registeredNow = false;
-                    if (! $exists && $active && $mayRegister) {
+                    // Signed in again on a device that had been pushed out (the token is newer than
+                    // the kick): that is a deliberate "use it here", so it gets its place back and the
+                    // least recently used of the others leaves. Older tokens stay out.
+                    $reLogin = false;
+                    if ($exists && $active && ! $tokenExpired) {
+                        $revokedAt = \Illuminate\Support\Facades\DB::table('tv_devices')
+                            ->where('user_id', $user->id)->where('device_id', $deviceId)->value('revoked_at');
+                        $tokIat = (int) ((json_decode(base64_decode(strtr(explode('.', $token)[1] ?? '', '-_', '+/')), true) ?: [])['iat'] ?? 0);
+                        $reLogin = $revokedAt && $tokIat > \Carbon\Carbon::parse($revokedAt)->timestamp;
+                    }
+                    if ((! $exists && $active && $mayRegister) || $reLogin) {
                         $registeredNow = true;
                         $platform = (string) $request->query('platform', 'tv');
-                        \App\Support\DeviceGuard::register($user, $deviceId, $platform);
+                        // n = model name sent by the app ("Chromecast", "SM-S948U"): shown to the device it kicks
+                        $devName = trim(preg_replace('/[^\pL\pN .,()_+-]/u', '', (string) $request->query('n', '')));
+                        \App\Support\DeviceGuard::register($user, $deviceId, $platform, $devName !== '' ? mb_substr($devName, 0, 60) : null);
                     }
                     $deviceOk = \App\Support\DeviceGuard::isAllowed($user, $deviceId);
                     if ($deviceOk) { \App\Support\DeviceGuard::touch($user, $deviceId); }
                 }
             } catch (\Throwable $e) { $deviceOk = true; }
 
-            $rev = ['revoked' => false, 'by' => null];
+            $rev = ['revoked' => false, 'by' => null, 'at' => null, 'place' => null, 'ip' => null, 'platform' => null];
             if (! $deviceOk) {
                 try { $rev = \App\Support\DeviceGuard::revokedInfo($user, $deviceId); }
                 catch (\Throwable $e) {}
@@ -103,6 +115,11 @@ class AccessCheckController extends Controller
                 'device_ok'   => $deviceOk,
                 'revoked'     => (bool) $rev['revoked'],
                 'revoked_by'  => $rev['by'],
+                // when / where the device that took this one's place connected from
+                'revoked_at'       => $rev['at'],
+                'revoked_place'    => $rev['place'],
+                'revoked_ip'       => $rev['ip'],
+                'revoked_platform' => $rev['platform'],
                 'limits'      => \App\Support\DeviceGuard::limitsOf($user),
             ]);
         } catch (\Throwable $e) {

@@ -59,6 +59,11 @@ resources/plugins/*
 
 # Artefactos de build y binarios (el SPA vive en yammbocom/Yammbo-Tv-web)
 /public/download/
+/public/ads/
 /public/app/
 /public/app.pre-yambo-2026-04-21/
 /.well-known/
+
+# DB-IP City Lite (copied monthly by update-music-geoip.sh)
+/storage/app/geoip.mmdb
+/storage/app/geoip.mmdb.new

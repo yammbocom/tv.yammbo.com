@@ -5,7 +5,7 @@
 @section('content')
     <p class="text-sm text-[#a3a3a3] mb-6 max-w-2xl">
         Lo que se publique aquí aparece en la campana de la app de TV. Si está marcado como aviso,
-        además se muestra una vez al abrir la app (solo la novedad más reciente que esa persona no haya visto).
+        además se muestra una vez al abrir la app (solo la novedad más reciente que esa persona no haya visto). Todavía no llega a la app del teléfono.
     </p>
 
     <div class="max-w-2xl rounded-lg border border-[#262626] bg-[#0a0a0a] p-6 mb-8">

@@ -3,6 +3,10 @@
 @section('title', 'Push')
 
 @section('content')
+    <p class="max-w-xl text-sm text-[#FF4D55] mb-6">
+        Ahora mismo ninguna app recibe estos avisos: ni la de TV ni la del teléfono están suscritas a este topic
+        (comprobado el 26/11/2026). Para avisar a la gente usa Novedades.
+    </p>
     <div class="max-w-xl rounded-lg border border-[#262626] bg-[#0a0a0a] p-6 mb-8">
         <form method="POST" action="{{ route('panel.push.store') }}" class="space-y-5">
             @csrf

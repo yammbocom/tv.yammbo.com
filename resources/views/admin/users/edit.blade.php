@@ -90,4 +90,49 @@
         </form>
         @endif
     </div>
+
+    <div class="mt-6 max-w-4xl rounded-lg border border-[#262626] bg-[#0a0a0a] overflow-hidden">
+        <h2 class="px-5 py-3 border-b border-[#262626] text-sm font-semibold text-[#a3a3a3]">Aparatos ({{ $devices->whereNull('revoked_at')->count() }} de {{ $limits['devices'] }} del plan {{ $limits['plan'] }})</h2>
+        <div class="overflow-x-auto">
+        <table class="w-full min-w-[720px] text-sm">
+            <thead><tr class="border-b border-[#262626] text-left text-xs text-[#a3a3a3]"><th class="px-5 py-2">Aparato</th><th class="px-5 py-2">Última conexión</th><th class="px-5 py-2">Desde</th><th class="px-5 py-2">IP</th><th class="px-5 py-2">Estado</th></tr></thead>
+            <tbody>
+                @forelse($devices as $d)
+                    <tr class="border-b border-[#262626] last:border-0">
+                        <td class="px-5 py-2"><p class="font-medium">{{ $d->name ?: 'Sin nombre' }}</p><p class="text-xs text-[#a3a3a3]">{{ $d->platform === 'movil' ? 'Teléfono' : 'Televisor' }}</p></td>
+                        <td class="px-5 py-2 text-[#a3a3a3] whitespace-nowrap">{{ $d->last_seen_at ? \Carbon\Carbon::parse($d->last_seen_at)->timezone('America/Managua')->format('d/m/Y H:i') : '—' }}</td>
+                        <td class="px-5 py-2 text-[#a3a3a3]">{{ $d->place ?: '—' }}</td>
+                        <td class="px-5 py-2 text-[#a3a3a3] font-mono text-xs">{{ $d->ip ?: '—' }}</td>
+                        <td class="px-5 py-2 text-xs">
+                            @if($d->revoked_at)
+                                <span class="text-[#FF4D55]">Expulsado {{ \Carbon\Carbon::parse($d->revoked_at)->timezone('America/Managua')->format('d/m H:i') }}</span>
+                                <span class="block text-[#a3a3a3]">por {{ $d->revoked_by ?: 'otro aparato' }}{{ $d->kicker_place ? ' ('.$d->kicker_place.')' : '' }}</span>
+                            @else
+                                <span class="text-white">Activo</span>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="5" class="px-5 py-3 text-[#a3a3a3]">Nunca ha abierto la app.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    <div class="mt-6 max-w-4xl rounded-lg border border-[#262626] bg-[#0a0a0a] overflow-hidden">
+        <h2 class="px-5 py-3 border-b border-[#262626] text-sm font-semibold text-[#a3a3a3]">Lo que más ve (90 días)</h2>
+        <table class="w-full text-sm">
+            <tbody>
+                @forelse($topWatched as $t)
+                    <tr class="border-b border-[#262626] last:border-0">
+                        <td class="px-5 py-2">{{ $t->title }} <span class="text-xs text-[#a3a3a3]">{{ $t->kind === 'series' ? 'Serie' : ($t->kind === 'live' ? 'En vivo' : 'Película') }}</span></td>
+                        <td class="px-5 py-2 text-right text-[#a3a3a3] whitespace-nowrap">{{ \App\Support\PanelStats::duration((int) $t->secs) }} &middot; {{ (int) $t->plays }} {{ (int) $t->plays === 1 ? 'vez' : 'veces' }}</td>
+                    </tr>
+                @empty
+                    <tr><td class="px-5 py-3 text-[#a3a3a3]">Sin datos todavía (la app de TV lo envía desde la build 64).</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
 @endsection

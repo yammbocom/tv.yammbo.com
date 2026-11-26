@@ -1,10 +1,10 @@
 {
     "source": "github",
-    "version_code": 43407,
-    "mandatory": true,
-    "build": 57,
-    "version_name": "4.36.24",
-    "url": "https://tv.yammbo.com/download/YamboTV-b57-20261007-0045.apk",
-    "size": 40649917,
+    "version_code": 49920,
+    "mandatory": false,
+    "build": 64,
+    "version_name": "4.99.20",
+    "url": "https://tv.yammbo.com/download/YamboTV-b64-20261126.apk",
+    "size": 38385075,
     "notes": "Respaldo si GitHub no responde."
 }

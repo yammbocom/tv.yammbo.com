@@ -33,6 +33,8 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        return view('admin.dashboard', compact('stats', 'recentUsers', 'recentSubscriptions'));
+        $insights = \App\Support\PanelStats::overview();
+
+        return view('admin.dashboard', compact('stats', 'recentUsers', 'recentSubscriptions', 'insights'));
     }
 }

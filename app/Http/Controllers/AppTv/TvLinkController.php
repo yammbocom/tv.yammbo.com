@@ -233,10 +233,12 @@ class TvLinkController extends Controller
         $err = null;
         if ($name === '' || mb_strlen($name) < 2) {
             $err = 'Escribe tu nombre.';
+        } elseif (mb_strlen($name) > 120) {
+            $err = 'El nombre es demasiado largo.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $err = 'El correo no es valido.';
+            $err = 'El correo no es válido.';
         } elseif (mb_strlen($password) < 6) {
-            $err = 'La contrasena debe tener al menos 6 caracteres.';
+            $err = 'La contraseña debe tener al menos 6 caracteres.';
         }
         if ($err) {
             return view('tv-link.confirm', ['code' => $code, 'status' => 'ready', 'error' => $err, 'mode' => 'register']);

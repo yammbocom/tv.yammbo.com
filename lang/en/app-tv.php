@@ -48,6 +48,11 @@ return [
         'email_taken' => 'An account with this email already exists.',
         'email_invalid' => 'Invalid email.',
         'password_min' => 'Password must be at least 6 characters long.',
+        'name_required' => 'Enter your name.',
+        'name_max' => 'That name is too long.',
+        'email_required' => 'Enter your email.',
+        'password_required' => 'Enter a password.',
+        'password_max' => 'That password is too long.',
     ],
 
     // ayuda.blade.php

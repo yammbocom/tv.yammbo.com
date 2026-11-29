@@ -190,8 +190,10 @@
             </div>
         @else
             @php($mode = $mode ?? 'login')
-            <h1 id="ttl">{{ $mode === 'register' ? 'Crear cuenta' : 'Iniciar sesion' }}</h1>
-            <div class="subtitle">Vincula tu TV: inicia sesion o crea una cuenta nueva.</div>
+            {{-- Prefill tras un error (el controlador devuelve view(), no redirect): solo texto; un array en la query daria 500. --}}
+            @php($rq = fn ($k) => is_string(request($k)) ? request($k) : '')
+            <h1 id="ttl">{{ $mode === 'register' ? 'Crear cuenta' : 'Iniciar sesión' }}</h1>
+            <div class="subtitle">Vincula tu TV: inicia sesión o crea una cuenta nueva.</div>
             <div class="code-box">{{ $code }}</div>
             @if ($error)
                 <div class="error">{{ $error }}</div>
@@ -208,10 +210,10 @@
                 @csrf
                 <input type="hidden" name="code" value="{{ $code }}">
                 <label for="email">Correo</label>
-                <input type="email" id="email" name="email" value="{{ old('email') }}" required>
-                <label for="password">Contrasena</label>
-                <input type="password" id="password" name="password" required>
-                <button type="submit">Iniciar sesion y vincular</button>
+                <input type="email" id="email" name="email" value="{{ old('email', $rq('email')) }}" autocomplete="email" required>
+                <label for="password">Contraseña</label>
+                <input type="password" id="password" name="password" autocomplete="current-password" required>
+                <button type="submit">Iniciar sesión y vincular</button>
             </form>
 
             {{-- Crear cuenta --}}
@@ -219,11 +221,11 @@
                 @csrf
                 <input type="hidden" name="code" value="{{ $code }}">
                 <label for="rname">Nombre</label>
-                <input type="text" id="rname" name="name" value="{{ old('name') }}" autocomplete="name">
+                <input type="text" id="rname" name="name" value="{{ old('name', $rq('name')) }}" autocomplete="name" required minlength="2" maxlength="120">
                 <label for="remail">Correo</label>
-                <input type="email" id="remail" name="email" value="{{ old('email') }}" autocomplete="email">
-                <label for="rpassword">Contrasena (minimo 6)</label>
-                <input type="password" id="rpassword" name="password" autocomplete="new-password">
+                <input type="email" id="remail" name="email" value="{{ old('email', $rq('email')) }}" autocomplete="email" required>
+                <label for="rpassword">Contraseña (mínimo 6)</label>
+                <input type="password" id="rpassword" name="password" autocomplete="new-password" required minlength="6">
                 <button type="submit">Crear cuenta y vincular</button>
             </form>
 
@@ -234,7 +236,7 @@
                     document.getElementById('form-register').style.display = login ? 'none' : '';
                     document.getElementById('tab-login').classList.toggle('active', login);
                     document.getElementById('tab-register').classList.toggle('active', !login);
-                    document.getElementById('ttl').textContent = login ? 'Iniciar sesion' : 'Crear cuenta';
+                    document.getElementById('ttl').textContent = login ? 'Iniciar sesión' : 'Crear cuenta';
                 }
             </script>
         @endif

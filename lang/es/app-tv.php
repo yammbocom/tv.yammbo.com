@@ -52,6 +52,11 @@ return [
         'email_taken' => 'Ya existe una cuenta con ese correo.',
         'email_invalid' => 'Correo inválido.',
         'password_min' => 'La contraseña debe tener al menos 6 caracteres.',
+        'name_required' => 'Escribe tu nombre.',
+        'name_max' => 'El nombre es demasiado largo.',
+        'email_required' => 'Escribe tu correo.',
+        'password_required' => 'Escribe una contraseña.',
+        'password_max' => 'La contraseña es demasiado larga.',
     ],
 
     // ayuda.blade.php

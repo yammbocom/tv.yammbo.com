@@ -175,11 +175,19 @@ class User extends AuthUser implements JWTSubject
         parent::boot();
 
         static::creating(function ($user) {
+            // El registro web (devdojo/auth) solo valida `required`: sin tope, un
+            // nombre de mas de 191 caracteres reventaba el INSERT con un 500.
+            if (is_string($user->name)) {
+                $user->name = mb_substr(trim($user->name), 0, 120);
+            }
             if (empty($user->username)) {
-                $username = Str::slug($user->name, '');
+                // Str::slug translitera y puede alargar el nombre (щ → shch):
+                // tope para que username + sufijo quepa en varchar(191).
+                $base = mb_substr(Str::slug($user->name, ''), 0, 100);
+                $username = $base;
                 $i = 1;
                 while (self::where('username', $username)->exists()) {
-                    $username = Str::slug($user->name, '').$i;
+                    $username = $base.$i;
                     $i++;
                 }
                 $user->username = $username;

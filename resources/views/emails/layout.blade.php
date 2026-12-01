@@ -20,7 +20,7 @@
                 <tr>
                     <td style="padding:30px 34px 0 34px;">
                         <div style="font-family:Geist,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
-                                    color:#ffffff;font-size:24px;font-weight:800;">YAMBO TV</div>
+                                    color:#ffffff;font-size:24px;font-weight:800;">{{ $brand ?? 'YAMBO TV' }}</div>
                     </td>
                 </tr>
 
@@ -108,6 +108,9 @@
                             Este mensaje es de <span style="color:#a3a3a3;">Yammbo Tv</span>.<br>
                             Gestiona tu cuenta en <a href="https://tv.yammbo.com/mi-suscripcion"
                                style="color:#FF4D55;text-decoration:none;">tv.yammbo.com</a>
+                            @if(!empty($unsubscribeUrl))
+                            <br><a href="{{ $unsubscribeUrl }}" style="color:#a3a3a3;text-decoration:underline;">Dejar de recibir estos recordatorios</a>
+                            @endif
                         </div>
                     </td>
                 </tr>

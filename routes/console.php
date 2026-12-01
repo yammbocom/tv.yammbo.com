@@ -18,3 +18,6 @@ Illuminate\Support\Facades\Schedule::command('yambo:avisos-renovacion')->dailyAt
 
 // Calienta la caché de tráilers de los catálogos CO-MX para que la ficha no espere a TMDB/YouTube.
 Schedule::command('yambo:warm-trailers')->dailyAt('04:20')->withoutOverlapping();
+
+// Correos de checkout abandonado (+1 h, +24 h, +3 días del intento).
+Schedule::command('yambo:checkout-recovery')->everyFifteenMinutes()->withoutOverlapping();

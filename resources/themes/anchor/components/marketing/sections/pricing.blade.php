@@ -11,6 +11,15 @@
         ->get();
 
     $authUser = auth()->user();
+
+    // Precio del país del visitante (por IP; sin sesión también). Si no es el nivel
+    // completo se muestra el precio regional y el de lista tachado.
+    $pricingCountry = \App\Support\Pricing::countryFor($authUser, request());
+    $pricingTier = \App\Support\Pricing::tierFor($pricingCountry);
+    $pricingRegional = $pricingTier !== 'full';
+    $pricingCountryName = \App\Support\Pricing::countryName($pricingCountry);
+    $planPrices = \App\Support\Pricing::forView($plans, $pricingTier);
+    $fmtPrice = fn ($v) => $v !== null ? number_format((float) $v, 2, '.', '') : '—';
     $activeSub = null;
     if ($authUser) {
         $now = Carbon::now();
@@ -66,6 +75,7 @@
                     $isDefault = (int) ($plan->default ?? 0) === 1;
                     $isCurrent = $activePlanId === $plan->id;
                     $features = $plan->featureList();
+                    $pv = $planPrices[$plan->id] ?? [];
                 @endphp
                 <div class="relative p-8 rounded-xl bg-surface border {{ $isDefault ? 'border-accent' : 'border-rule' }} flex flex-col">
                     @if($isDefault)
@@ -84,13 +94,18 @@
 
                     <div class="mb-6">
                         <div x-show="billing === 'monthly'" class="flex items-baseline">
-                            <span class="font-display text-5xl font-bold text-ink">{{ $plan->currency }}{{ $plan->monthly_price }}</span>
+                            <span class="font-display text-5xl font-bold text-ink">{{ $plan->currency }}{{ $fmtPrice($pv['m'] ?? $plan->monthly_price) }}</span>
                             <span class="text-[color:var(--color-ink-mute)] ml-2">{{ __('landing.pricing.per_month') }}</span>
+                            @if($pricingRegional)<span class="ml-2 text-lg text-[color:var(--color-ink-dim)] line-through">{{ $plan->currency }}{{ $fmtPrice($pv['full_m'] ?? null) }}</span>@endif
                         </div>
                         <div x-show="billing === 'yearly'" x-cloak class="flex items-baseline">
-                            <span class="font-display text-5xl font-bold text-ink">{{ $plan->currency }}{{ $plan->yearly_price }}</span>
+                            <span class="font-display text-5xl font-bold text-ink">{{ $plan->currency }}{{ $fmtPrice($pv['y'] ?? $plan->yearly_price) }}</span>
                             <span class="text-[color:var(--color-ink-mute)] ml-2">{{ __('landing.pricing.per_year') }}</span>
+                            @if($pricingRegional)<span class="ml-2 text-lg text-[color:var(--color-ink-dim)] line-through">{{ $plan->currency }}{{ $fmtPrice($pv['full_y'] ?? null) }}</span>@endif
                         </div>
+                        @if($pricingRegional && $pricingCountryName)
+                            <p class="mt-1 text-sm font-semibold text-accent">{{ __('landing.pricing.special_price', ['country' => $pricingCountryName]) }}</p>
+                        @endif
                     </div>
 
                     <ul class="flex-1 space-y-3 mb-8 text-sm">

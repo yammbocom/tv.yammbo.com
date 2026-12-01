@@ -8,7 +8,9 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
 use Stripe\StripeClient;
+use App\Models\CheckoutAttempt;
 use App\Models\Plan;
+use App\Support\Pricing;
 use App\Models\Subscription;
 
 /**
@@ -41,6 +43,16 @@ class AppTvPaymentController extends Controller
             'session_id' => $sessionId,
             'confirmed' => $confirmed,
         ]);
+    }
+
+    /** Ya pagó: sus intentos de checkout abiertos pasan a completados (sin afectar a la confirmación si falla). */
+    private function markAttemptsCompleted(int $userId): void
+    {
+        try {
+            CheckoutAttempt::markCompletedForUser($userId);
+        } catch (\Throwable $e) {
+            \Log::warning('marcar intentos de checkout: '.$e->getMessage());
+        }
     }
 
     private function confirmStripeSession(User $user, string $sessionId): bool
@@ -84,18 +96,28 @@ class AppTvPaymentController extends Controller
             $cycle = in_array($cycle, ['year', 'yearly'], true) ? 'year' : 'month';
 
             if ($planId <= 0) {
-                $plan = Plan::where('monthly_price_id', $priceId)
-                    ->orWhere('yearly_price_id', $priceId)
-                    ->first();
+                // Primero plan_prices (precios por país); si no, las columnas de plans.
+                $fromTable = Pricing::planFromPriceId($priceId);
+                $plan = $fromTable
+                    ? Plan::find($fromTable['plan_id'])
+                    : Plan::where('monthly_price_id', $priceId)
+                        ->orWhere('yearly_price_id', $priceId)
+                        ->first();
                 if ($plan) {
                     $planId = $plan->id;
                 }
             }
+            $tier = in_array($session->metadata->tier ?? null, ['full', 'medio', 'bajo'], true) ? $session->metadata->tier : null;
 
             // Si el webhook ya la activó, no se toca (antes se pisaba su fila).
             $existing = Subscription::where('vendor_slug', 'stripe')->where('vendor_subscription_id', $vendorSubscriptionId)->first();
             if ($existing) {
-                return (int) $existing->billable_id === (int) $user->id;
+                if ((int) $existing->billable_id !== (int) $user->id) {
+                    return false;
+                }
+                $this->markAttemptsCompleted($user->id);
+
+                return true;
             }
 
             // ends_at NULL, igual que el webhook: una suscripción de Stripe dura
@@ -114,6 +136,7 @@ class AppTvPaymentController extends Controller
                     'vendor_customer_id' => is_object($session->customer) ? $session->customer->id : (string) $session->customer,
                     'vendor_transaction_id' => $session->id,
                     'cycle' => $cycle,
+                    'tier' => $tier,
                     'status' => 'active',
                     'seats' => 1,
                     // Sin last_payment_at/next_payment_at: esas columnas no existen
@@ -133,6 +156,7 @@ class AppTvPaymentController extends Controller
                 $user->assignRole($plan->role->name);
             }
             $user->clearUserCache();
+            $this->markAttemptsCompleted($user->id);
 
             return true;
         } catch (\Throwable $e) {

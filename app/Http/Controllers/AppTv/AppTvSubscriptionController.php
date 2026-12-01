@@ -10,7 +10,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\View;
-use Stripe\StripeClient;
+use App\Support\Pricing;
+use App\Support\TvCheckout;
 use App\Models\Plan;
 use App\Models\Subscription;
 
@@ -63,11 +64,18 @@ class AppTvSubscriptionController extends Controller
             return ! empty($p->monthly_price_id) || ! empty($p->yearly_price_id);
         })->values();
 
+        // Precio del país del usuario (o, si no se sabe, el de sus aparatos).
+        $country = Pricing::countryFor($user, $request);
+        $tier = Pricing::tierFor($country);
+
         return View::make('app-tv.subscription', [
             'user' => $user,
             'user_id' => $userId,
             'device_id' => (string) $request->query('device_id', ''),
             'plans' => $plans,
+            'tier' => $tier,
+            'prices' => Pricing::forView($plans, $tier),
+            'country' => Pricing::countryName($country),
         ]);
     }
 
@@ -88,59 +96,48 @@ class AppTvSubscriptionController extends Controller
             return response()->json(['error' => 'Usuario no encontrado'], 404);
         }
 
-        $plan = Plan::where('monthly_price_id', $validated['price_id'])
-            ->orWhere('yearly_price_id', $validated['price_id'])
-            ->first();
+        // El price_id del cliente solo dice QUÉ plan y ciclo quiere; el precio que se
+        // cobra lo decide el servidor según el país (TvCheckout::start).
+        $resolved = Pricing::planFromPriceId($validated['price_id']);
+        if ($resolved) {
+            $plan = Plan::find($resolved['plan_id']);
+            $cycle = $resolved['cycle'];
+        } else {
+            $plan = Plan::where('monthly_price_id', $validated['price_id'])
+                ->orWhere('yearly_price_id', $validated['price_id'])
+                ->first();
+            $cycle = $plan && $plan->yearly_price_id === $validated['price_id'] ? 'year' : 'month';
+        }
         if (! $plan) {
             return response()->json(['error' => 'Plan inválido'], 422);
         }
 
-        $cycle = $validated['cycle'] ?? ($plan->yearly_price_id === $validated['price_id'] ? 'year' : 'month');
-
         if ($validated['gateway'] === 'stripe') {
-            return $this->createStripeCheckout($user, $plan, $validated['price_id'], $cycle);
+            return $this->createStripeCheckout($user, $plan, $cycle);
         }
 
         return response()->json(['error' => 'PayPal aún no disponible'], 501);
     }
 
-    private function createStripeCheckout(User $user, Plan $plan, string $priceId, string $cycle): JsonResponse
+    private function createStripeCheckout(User $user, Plan $plan, string $cycle): JsonResponse
     {
-        $secret = config('yammbo.stripe.secret_key') ?: (config('services.stripe.secret') ?: env('STRIPE_SECRET_KEY'));
-        if (empty($secret)) {
+        if (empty(config('yammbo.stripe.secret_key'))) {
             return response()->json(['error' => 'Stripe no configurado'], 500);
         }
-
-        $stripe = new StripeClient($secret);
 
         try {
             // Metadata aligned with Wave\Http\Controllers\Billing\Webhooks\StripeWebhook::fulfill_checkout
             // so the existing /webhook/stripe auto-activates our AppTv subscriptions too.
-            $metadata = [
-                'billable_id' => (string) $user->id,
-                'billable_type' => 'user',
-                'plan_id' => (string) $plan->id,
-                'billing_cycle' => $cycle,
-                // Yambo-specific extras (for debugging / future use)
-                'yambo_user_id' => (string) $user->id,
-                'yambo_price_id' => $priceId,
-                'yambo_source' => 'apk-v23',
-            ];
-
-            $session = $stripe->checkout->sessions->create([
-                'mode' => 'subscription',
-                'line_items' => [[
-                    'price' => $priceId,
-                    'quantity' => 1,
-                ]],
+            $session = TvCheckout::start($user, $plan, $cycle, 'apk', [
+                'metadata_cycle' => $cycle,
+                'extra_metadata' => [
+                    // Yambo-specific extras (for debugging / future use)
+                    'yambo_user_id' => (string) $user->id,
+                    'yambo_source' => 'apk-v23',
+                ],
+                'subscription_metadata' => true,
                 'success_url' => url('/app-tv/payment-success?gateway=stripe&user_id='.$user->id.'&session_id={CHECKOUT_SESSION_ID}'),
                 'cancel_url' => url('/app-tv/subscription?user_id='.$user->id),
-                'client_reference_id' => (string) $user->id,
-                'customer_email' => $user->email,
-                'subscription_data' => [
-                    'metadata' => $metadata,
-                ],
-                'metadata' => $metadata,
                 'locale' => 'es',
             ]);
 

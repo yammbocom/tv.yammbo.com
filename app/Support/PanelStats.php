@@ -24,6 +24,26 @@ class PanelStats
         return $n ?: $cc;
     }
 
+    /** plan_prices por "plan|tier|cycle" (18 filas). */
+    public static function tierPrices(): \Illuminate\Support\Collection
+    {
+        return DB::table('plan_prices')->get()->keyBy(fn ($r) => $r->plan_id.'|'.$r->tier.'|'.$r->cycle);
+    }
+
+    /**
+     * Lo que aporta una suscripción al mes (anual ÷ 12). Con nivel de precio (tier)
+     * cuenta el importe real de plan_prices; sin él (histórica) el precio de lista.
+     * Lo usan Resumen e Ingresos, para que el MRR coincida.
+     */
+    public static function monthlyValue(?string $cycle, int $planId, ?string $tier, $listMonthly, $listYearly, \Illuminate\Support\Collection $tierPrices): float
+    {
+        $year = in_array($cycle, ['yearly', 'year', 'annual'], true);
+        $row = $tier ? $tierPrices->get($planId.'|'.$tier.'|'.($year ? 'year' : 'month')) : null;
+        $amount = $row ? (float) $row->amount : (float) ($year ? $listYearly : $listMonthly);
+
+        return $year ? $amount / 12 : $amount;
+    }
+
     public static function duration(int $secs): string
     {
         if ($secs < 3600) {
@@ -70,7 +90,7 @@ class PanelStats
         $subs = DB::table('subscriptions')->where('billable_type', 'user')
             ->whereIn('status', ['active', 'trialing'])
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $now))
-            ->get(['vendor_slug', 'vendor_subscription_id', 'plan_id', 'cycle'])
+            ->get(['vendor_slug', 'vendor_subscription_id', 'plan_id', 'cycle', 'tier'])
             // Una fila "stripe" sin id de suscripción no la cobra nadie (la #4 del
             // admin): cuenta como acceso a mano, igual que en /panel/revenue.
             ->map(function ($s) {
@@ -82,11 +102,12 @@ class PanelStats
             });
         $byVendor = $subs->countBy('vendor_slug');
         $plans = DB::table('plans')->get(['id', 'monthly_price', 'yearly_price'])->keyBy('id');
+        $tierPrices = self::tierPrices();
         $mrr = 0.0;
         foreach ($subs->where('vendor_slug', 'stripe') as $s) {
             $p = $plans[$s->plan_id] ?? null;
             if ($p) {
-                $mrr += in_array($s->cycle, ['yearly', 'year', 'annual'], true) ? $p->yearly_price / 12 : $p->monthly_price;
+                $mrr += self::monthlyValue($s->cycle, (int) $s->plan_id, $s->tier, $p->monthly_price, $p->yearly_price, $tierPrices);
             }
         }
 

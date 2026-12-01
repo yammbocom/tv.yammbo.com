@@ -154,6 +154,81 @@
 
     <section class="section">
         <header>
+            <h2>Checkouts</h2>
+            <span class="lead">Intentos de pago de los últimos 30 días, por nivel de precio del país</span>
+        </header>
+        @php
+            $tierName = ['full' => 'Completo', 'medio' => 'Intermedio', 'bajo' => 'Bajo'];
+            $attemptTotal = $attempts['open'] + $attempts['completed'] + $attempts['unfinished'];
+        @endphp
+        <div class="stack">
+        <div class="grid g-3">
+            <div class="card kpi">
+                <span class="label">Abiertos</span>
+                <span class="fig">{{ number_format($attempts['open'], 0, ',', '.') }}</span>
+                <span class="sub">En curso: menos de 24 h</span>
+            </div>
+            <div class="card kpi">
+                <span class="label">Completados</span>
+                <span class="fig">{{ number_format($attempts['completed'], 0, ',', '.') }}</span>
+                <span class="sub">Pagaron{{ $attemptTotal > 0 ? ' · '.number_format($attempts['completed'] / $attemptTotal * 100, 0).' % del total' : '' }}</span>
+            </div>
+            <div class="card kpi">
+                <span class="label">Sin terminar</span>
+                <span class="fig">{{ number_format($attempts['unfinished'], 0, ',', '.') }}</span>
+                <span class="sub">Abiertos de más de 24 h, parados o agotados</span>
+            </div>
+        </div>
+        <div class="grid g-4">
+            <div class="card kpi">
+                <span class="label">Correo 1 · +1 h</span>
+                <span class="fig">{{ number_format($recovery['steps'][1], 0, ',', '.') }}</span>
+                <span class="sub">Enviados, 30 días</span>
+            </div>
+            <div class="card kpi">
+                <span class="label">Correo 2 · +24 h</span>
+                <span class="fig">{{ number_format($recovery['steps'][2], 0, ',', '.') }}</span>
+                <span class="sub">Enviados, 30 días</span>
+            </div>
+            <div class="card kpi">
+                <span class="label">Correo 3 · 50 %</span>
+                <span class="fig">{{ number_format($recovery['steps'][3], 0, ',', '.') }}</span>
+                <span class="sub">Enviados, 30 días</span>
+            </div>
+            <div class="card kpi">
+                <span class="label">Recuperados</span>
+                <span class="fig">{{ number_format($recovery['recovered'], 0, ',', '.') }}</span>
+                <span class="sub">Pagaron tras algún correo · {{ number_format($recovery['optOut'], 0, ',', '.') }} {{ $recovery['optOut'] === 1 ? 'baja' : 'bajas' }} de recordatorios</span>
+            </div>
+        </div>
+        <div class="card">
+            @if($attemptTotal === 0)
+                <div class="empty"><h3>Aún no hay intentos</h3><p>Cada vez que alguien pulse «pagar» aparecerá aquí, con el nivel de precio de su país.</p></div>
+            @else
+                <div class="table-wrap">
+                    <table class="table stack-sm">
+                        <thead>
+                            <tr><th>Nivel</th><th class="right">Abiertos</th><th class="right">Completados</th><th class="right">Sin terminar</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach($attempts['tiers'] as $t => $row)
+                                <tr>
+                                    <td class="primary ink" data-label="">{{ $tierName[$t] }}</td>
+                                    <td class="num right" data-label="Abiertos">{{ $row['open'] }}</td>
+                                    <td class="num right" data-label="Completados">{{ $row['completed'] }}</td>
+                                    <td class="num right" data-label="Sin terminar">{{ $row['unfinished'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <header>
             <h2>Checkouts sin terminar (30 días)</h2>
             <span class="lead">Gente que llegó a pagar y no lo hizo: escríbeles</span>
         </header>

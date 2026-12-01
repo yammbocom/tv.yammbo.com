@@ -28,6 +28,8 @@
   .plan h3{margin:0 0 8px;font-size:20px;font-weight:700;color:#fff}
   .price{font-size:32px;font-weight:800;margin:8px 0 4px;line-height:1;color:#fff}
   .price small{font-size:13px;color:var(--muted);font-weight:500}
+  .price .was{font-size:16px;color:var(--muted);font-weight:500;text-decoration:line-through;margin-left:6px}
+  .special{color:var(--accent-text);font-size:12px;font-weight:600;margin:0 0 4px}
   .features{list-style:none;padding:0;margin:14px 0 20px;color:var(--fg);font-size:14px;line-height:1.55;flex:1}
   .features li{padding-left:18px;position:relative;margin-bottom:6px}
   .features li::before{content:"✓";color:var(--accent-text);position:absolute;left:0;font-weight:700}
@@ -65,19 +67,24 @@
     @forelse($plans as $plan)
       @php
         $features = $plan->featureList();
-        $monthly = $plan->monthly_price ?: '—';
-        $yearly = $plan->yearly_price ?: '—';
+        // Precio del nivel del país (Pricing::forView); el de lista se tacha si es regional.
+        $pv = $prices[$plan->id] ?? [];
+        $fmt = fn ($v) => $v !== null ? number_format((float) $v, 2, '.', '') : '—';
+        $monthly = $fmt($pv['m'] ?? ($plan->monthly_price ?: null));
+        $yearly = $fmt($pv['y'] ?? ($plan->yearly_price ?: null));
+        $regional = ($tier ?? 'full') !== 'full';
       @endphp
       <div class="plan {{ (int) ($plan->default ?? 0) === 1 ? 'recommended' : '' }}"
            data-plan-id="{{ $plan->id }}"
-           data-monthly-price-id="{{ $plan->monthly_price_id }}"
-           data-yearly-price-id="{{ $plan->yearly_price_id }}">
+           data-monthly-price-id="{{ $pv['m_id'] ?? $plan->monthly_price_id }}"
+           data-yearly-price-id="{{ $pv['y_id'] ?? $plan->yearly_price_id }}">
         @if((int) ($plan->default ?? 0) === 1)
           <span class="badge-recommended">{{ __('app-tv.subscription.recommended') }}</span>
         @endif
         <h3>{{ $plan->name }}</h3>
-        <div class="price month-price">{{ $plan->currency }}{{ $monthly }}<small> {{ __('app-tv.subscription.per_month') }}</small></div>
-        <div class="price year-price" style="display:none">{{ $plan->currency }}{{ $yearly }}<small> {{ __('app-tv.subscription.per_year') }}</small></div>
+        <div class="price month-price">{{ $plan->currency }}{{ $monthly }}<small> {{ __('app-tv.subscription.per_month') }}</small>@if($regional)<span class="was">{{ $plan->currency }}{{ $fmt($pv['full_m'] ?? null) }}</span>@endif</div>
+        <div class="price year-price" style="display:none">{{ $plan->currency }}{{ $yearly }}<small> {{ __('app-tv.subscription.per_year') }}</small>@if($regional)<span class="was">{{ $plan->currency }}{{ $fmt($pv['full_y'] ?? null) }}</span>@endif</div>
+        @if($regional && ! empty($country))<p class="special">{{ __('app-tv.subscription.special_price', ['country' => $country]) }}</p>@endif
         <ul class="features">
           @foreach($features as $f)
             <li class="{{ $f['excluded'] ? 'no' : '' }}">{{ $f['label'] }}</li>

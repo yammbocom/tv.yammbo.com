@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
+use App\Models\CheckoutAttempt;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\Pricing;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -81,7 +83,11 @@ class StripeWebhook extends Controller
                 $subscriptionCycle = $price->recurring->interval ?? ($stripeSubscription->plan->interval ?? null);
                 $priceId = $price->id ?? ($stripeSubscription->plan->id ?? null);
                 $plan_price_column = ($subscriptionCycle == 'year') ? 'yearly_price_id' : 'monthly_price_id';
-                $updatedPlan = $priceId ? Plan::where($plan_price_column, $priceId)->first() : null;
+                // Primero plan_prices (precios por país); si no, el lookup de siempre.
+                $fromTable = $priceId ? Pricing::planFromPriceId($priceId) : null;
+                $updatedPlan = $fromTable
+                    ? Plan::find($fromTable['plan_id'])
+                    : ($priceId ? Plan::where($plan_price_column, $priceId)->first() : null);
 
                 if ($updatedPlan && $subscription->user) {
                     // Lo que hacía Wave\User::switchPlans(), en línea: ese método
@@ -91,6 +97,9 @@ class StripeWebhook extends Controller
                     $subscription->user->assignRole($updatedPlan->role->name);
                     $subscription->cycle = $subscriptionCycle;
                     $subscription->plan_id = $updatedPlan->id;
+                    if ($fromTable) {
+                        $subscription->tier = $fromTable['tier'];
+                    }
                 } else {
                     // Precio que no es de ningún plan: se conserva el plan y se
                     // sigue con la fecha de fin (antes: 500 y Stripe reintentando).
@@ -219,6 +228,12 @@ class StripeWebhook extends Controller
             if ($existing) {
                 // Ya activada (otra entrega o la confirmación de la app). Si la
                 // activó la app, aquí aún falta el recibo.
+                $existingTier = self::tierOf($checkout_session);
+                if ($existingTier && ! $existing->tier) {
+                    $existing->tier = $existingTier;
+                    $existing->save();
+                }
+                self::markAttemptsCompleted((int) $existing->billable_id);
                 if ($existing->user) {
                     self::sendFirstReceipt($existing->user, $checkout_session->subscription, Plan::find($existing->plan_id), $existing->cycle);
                 }
@@ -254,6 +269,7 @@ class StripeWebhook extends Controller
                 'vendor_customer_id' => $checkout_session->customer,
                 'vendor_subscription_id' => $checkout_session->subscription,
                 'cycle' => $billing_cycle,
+                'tier' => self::tierOf($checkout_session),
                 'status' => 'active',
                 'seats' => 1,
                 ]);
@@ -268,6 +284,7 @@ class StripeWebhook extends Controller
             $user->syncRoles([]);
             $user->assignRole($plan->role->name);
             $user->clearUserCache();
+            self::markAttemptsCompleted((int) $user->id);
             self::log()->info('activada', ['evento' => $event->id, 'user' => $user->id, 'plan' => $plan->id, 'ciclo' => $billing_cycle]);
         } catch (\Throwable $e) {
             Cache::forget($cacheKey);
@@ -277,6 +294,22 @@ class StripeWebhook extends Controller
 
         // Recibo de la primera compra, ya con el acceso activado.
         self::sendFirstReceipt($user, $checkout_session->subscription, $plan, $billing_cycle);
+    }
+
+    /** Nivel de precio con el que se pagó (metadata.tier de la sesión), o null si no viene. */
+    private static function tierOf($checkout_session): ?string
+    {
+        $tier = $checkout_session->metadata->tier ?? null;
+
+        return in_array($tier, ['full', 'medio', 'bajo'], true) ? $tier : null;
+    }
+
+    /** Ya pagó: sus intentos de checkout abiertos pasan a completados (sin romper la activación si falla). */
+    private static function markAttemptsCompleted(int $userId): void
+    {
+        try {
+            CheckoutAttempt::markCompletedForUser($userId);
+        } catch (\Throwable $e) { Log::warning('marcar intentos de checkout: '.$e->getMessage()); }
     }
 
     /** Recibo de alta, una sola vez por suscripción aunque Stripe reintente. */

@@ -4,11 +4,17 @@
      * a mano y se habian desincronizado: Premium se anunciaba a 17.99 cuando el
      * cobro real es 19.98, y Standard anual a 129.99 en vez de 119.99.
      */
+    // Precio del nivel del país ($prices, de Pricing::forView) y, si es regional, el de lista para tacharlo.
+    $fmt = fn ($v) => $v !== null ? number_format((float) $v, 2, '.', '') : '-';
+    $regional = ($tier ?? 'full') !== 'full';
     $priceLabels = [];
     foreach ($plans as $p) {
+        $pv = $prices[$p->id] ?? [];
         $priceLabels[$p->name] = [
-            'm' => $p->monthly_price !== null ? number_format((float) $p->monthly_price, 2, '.', '') : '-',
-            'y' => $p->yearly_price !== null ? number_format((float) $p->yearly_price, 2, '.', '') : '-',
+            'm' => $fmt($pv['m'] ?? $p->monthly_price),
+            'y' => $fmt($pv['y'] ?? $p->yearly_price),
+            'fm' => $fmt($pv['full_m'] ?? $p->monthly_price),
+            'fy' => $fmt($pv['full_y'] ?? $p->yearly_price),
         ];
     }
 @endphp
@@ -61,6 +67,8 @@
         .price { font-size: 34px; font-weight: 800; margin-bottom: 2px; line-height: 1.1; }
         .price .amt { font-size: inherit; font-weight: inherit; color: inherit; }
         .price .per { font-size: 14px; font-weight: 500; color: var(--muted); }
+        .price .was { font-size: 16px; font-weight: 500; color: var(--muted); text-decoration: line-through; margin-left: 6px; }
+        .special { color: var(--accent-text); font-size: 12px; font-weight: 600; margin-bottom: 4px; }
         .cycle-note { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
         .plan button.buy {
             width: 100%; padding: 14px; border: 0; border-radius: 12px;
@@ -123,7 +131,9 @@
                 <div class="price">
                     $<span class="amt" data-m="{{ $lbl['m'] }}" data-y="{{ $lbl['y'] }}">{{ $lbl['m'] }}</span>
                     <span class="per">/mes</span>
+                    @if($regional)<span class="was" data-m="{{ $lbl['fm'] }}" data-y="{{ $lbl['fy'] }}">${{ $lbl['fm'] }}</span>@endif
                 </div>
+                @if($regional && ! empty($country))<div class="special">Precio especial para {{ $country }}</div>@endif
                 <div class="cycle-note per-note">Facturado cada mes</div>
                 <form method="POST" action="{{ url('/precios-tv/checkout') }}">
                     @csrf
@@ -149,6 +159,9 @@
         Array.prototype.forEach.call(document.querySelectorAll('.cycle-input'), function (i) { i.value = c; });
         Array.prototype.forEach.call(document.querySelectorAll('.amt'), function (a) {
             a.textContent = (c === 'monthly') ? a.getAttribute('data-m') : a.getAttribute('data-y');
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('.was'), function (a) {
+            a.textContent = '$' + ((c === 'monthly') ? a.getAttribute('data-m') : a.getAttribute('data-y'));
         });
         Array.prototype.forEach.call(document.querySelectorAll('.per'), function (p) {
             p.textContent = (c === 'monthly') ? '/mes' : '/ano';

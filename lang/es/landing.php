@@ -77,6 +77,7 @@ return [
         'cta_choose' => 'Elegir plan',
         'cta_current' => 'Plan actual',
         'cta_login' => 'Inicia sesión para suscribirte',
+        'special_price' => 'Precio especial para :country',
     ],
 
     // Descripciones de los planes. Viven aquí y no en la columna `description`

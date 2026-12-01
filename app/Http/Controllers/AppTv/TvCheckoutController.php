@@ -4,6 +4,8 @@ namespace App\Http\Controllers\AppTv;
 
 use App\Http\Controllers\Controller;
 use App\Models\Plan;
+use App\Support\Pricing;
+use App\Support\TvCheckout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -35,41 +37,19 @@ class TvCheckoutController extends Controller
         $user = $this->userFromToken($request);
         $plans = Plan::where('active', true)->orderBy('id')->get();
 
+        // Precio del país del visitante (el teléfono que escanea el QR) o, si no se sabe, el de sus aparatos.
+        $country = Pricing::countryFor($user, $request);
+        $tier = Pricing::tierFor($country);
+
         return view('precios-tv', [
             'user'    => $user,
             'plans'   => $plans,
+            'tier'    => $tier,
+            'prices'  => Pricing::forView($plans, $tier),
+            'country' => Pricing::countryName($country),
             't'       => (string) $request->query('t', ''),
-            'current' => $user ? $this->paidSubscription($user) : null,
+            'current' => $user ? TvCheckout::paidSubscription($user) : null,
         ]);
-    }
-
-    /**
-     * Suscripción vigente que NO es prueba (de pago o acceso manual). Si existe,
-     * no se ofrece otro checkout: crearía una segunda suscripción en Stripe que
-     * cobra aparte y el webhook reasignaría el rol al plan nuevo. Los cambios de
-     * plan se hacen desde Mi suscripción.
-     */
-    private function paidSubscription($user): ?array
-    {
-        $sub = \App\Models\Subscription::where('billable_type', 'user')
-            ->where('billable_id', $user->id)
-            ->where('status', 'active')
-            // The signup promo is not a paid plan: whoever has it can pay.
-            ->where(fn ($q) => $q->whereNull('vendor_slug')->orWhereNotIn('vendor_slug', ['trial', 'promo']))
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
-            ->orderByRaw("vendor_slug = 'stripe' desc")
-            ->orderByDesc('id')
-            ->first();
-        if (! $sub) {
-            return null;
-        }
-        $plan = Plan::find($sub->plan_id);
-
-        return [
-            'plan'   => $plan->name ?? 'Premium',
-            'ends'   => $sub->ends_at ? \Carbon\Carbon::parse($sub->ends_at)->format('d/m/Y') : null,
-            'stripe' => $sub->vendor_slug === 'stripe',
-        ];
     }
 
     public function checkout(Request $request)
@@ -78,8 +58,8 @@ class TvCheckoutController extends Controller
         if (! $user) {
             return redirect('/precios-tv');
         }
-        if ($this->paidSubscription($user)) {
-            // Ya tiene plan: sin segundo checkout (ver paidSubscription()).
+        if (TvCheckout::hasPaidSubscription($user)) {
+            // Ya tiene plan: sin segundo checkout (ver TvCheckout::paidSubscription()).
             return redirect('/precios-tv?t='.urlencode((string) $request->input('t', '')));
         }
 
@@ -91,38 +71,15 @@ class TvCheckoutController extends Controller
             abort(404, 'Plan no encontrado');
         }
 
-        $priceId = $cycle === 'monthly' ? $plan->monthly_price_id : $plan->yearly_price_id;
-        if (! $priceId) {
-            abort(422, 'El plan no tiene precio configurado para ese ciclo');
-        }
-
-        $secretKey = config('yammbo.stripe.secret_key');
-        if (! $secretKey) {
-            abort(500, 'Stripe no configurado');
-        }
-
         $t = (string) $request->input('t', '');
 
-        $stripe = new \Stripe\StripeClient($secretKey);
         // Fachada (proxy) permitida: Stripe devuelve a la MISMA URL neutra.
         $allowedProxies = ['edge-x7q2m9.pages.dev'];
         $fwdHost = (string) $request->header('X-Forwarded-Host', '');
         $proxyBase = in_array($fwdHost, $allowedProxies, true) ? ('https://' . $fwdHost) : rtrim(url('/'), '/');
-        $session = $stripe->checkout->sessions->create([
-            'mode' => 'subscription',
-            'line_items' => [[
-                'price' => $priceId,
-                'quantity' => 1,
-            ]],
-            'metadata' => [
-                'billable_type' => 'user',
-                'billable_id' => $user->id,
-                'plan_id' => $plan->id,
-                'billing_cycle' => $cycle,
-                'source' => 'tv',
-            ],
-            'client_reference_id' => (string) $user->id,
-            'customer_email' => $user->email,
+        // El precio lo elige el servidor según el país (ver TvCheckout::start).
+        $session = TvCheckout::start($user, $plan, $cycle, 'tv', [
+            'metadata_cycle' => $cycle,
             'success_url' => $proxyBase . '/precios-tv/listo',
             'cancel_url' => $proxyBase . '/precios-tv' . ($t !== '' ? ('?t=' . urlencode($t)) : ''),
         ]);

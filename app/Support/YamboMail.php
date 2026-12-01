@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Models\CheckoutAttempt;
+use App\Models\Plan;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\Mail;
  *   YamboMail::upcomingInvoice($user, $url, [...]);
  *   YamboMail::welcome($user);
  *   YamboMail::receipt($user, [...]);
+ *   YamboMail::checkoutRecovery($user, $attempt, 1, $resumeUrl, $unsubscribeUrl);
  */
 class YamboMail
 {
@@ -29,8 +32,12 @@ class YamboMail
     {
         try {
             $html = view('emails.layout', $data + ['subject' => $subject])->render();
-            Mail::html($html, function ($m) use ($to, $subject) {
+            Mail::html($html, function ($m) use ($to, $subject, $data) {
                 $m->to($to)->subject($subject);
+                // Solo los correos de recordatorio llevan baja: cabecera para el botón del cliente de correo.
+                if (! empty($data['unsubscribeUrl'])) {
+                    $m->getSymfonyMessage()->getHeaders()->addTextHeader('List-Unsubscribe', '<' . $data['unsubscribeUrl'] . '>');
+                }
             });
             return true;
         } catch (\Throwable $e) {
@@ -67,7 +74,7 @@ class YamboMail
     }
 
     /** Pagina de planes para suscribirse o renovar, ya identificado. */
-    private static function plansUrl(User $user): string
+    public static function plansUrl(User $user): string
     {
         return self::signed($user, '/precios-tv');
     }
@@ -173,5 +180,85 @@ class YamboMail
             'actionUrl'  => self::accountUrl($user),
             'rows'       => $rows,
         ]);
+    }
+
+    // ----------------------------------------------------- checkout abandonado
+
+    /**
+     * Recordatorio de checkout abandonado. $step: 1 (+1 h), 2 (+24 h), 3 (+3 días, 50 % el primer mes).
+     * Usa $a->coupon_until solo como dato; quien envía es quien lo guarda.
+     */
+    public static function checkoutRecovery(User $user, CheckoutAttempt $a, int $step, string $resumeUrl, string $unsubscribeUrl): bool
+    {
+        $plan = Plan::find($a->plan_id);
+        $planName = $plan->name ?? 'Yammbo Tv';
+        $tier = $a->tier ?: 'full';
+        $country = $tier !== 'full' ? Pricing::countryName($a->country) : null;
+        $cycleLabel = $a->cycle === 'year' ? 'Anual' : 'Mensual';
+        $per = $a->cycle === 'year' ? 'año' : 'mes';
+        $row = Pricing::priceFor((int) $a->plan_id, $tier, $a->cycle);
+        $usd = fn ($v) => '$' . number_format((float) $v, 2, '.', '') . ' USD';
+        $special = $country
+            ? '<p style="margin:10px 0 0 0;">Tu precio especial para ' . e($country) . ' ya está aplicado.</p>'
+            : '';
+        $rows = ['Plan' => $planName, 'Precio' => $row ? $usd($row->amount) . ' / ' . $per : '-', 'Ciclo' => $cycleLabel];
+
+        $data = [
+            'accent'         => self::RED,
+            'brand'          => 'YAMMBO TV',
+            'actionText'     => 'Terminar mi suscripción',
+            'actionUrl'      => $resumeUrl,
+            'unsubscribeUrl' => $unsubscribeUrl,
+        ];
+
+        if ($step === 1) {
+            $subject = 'Tu Yammbo Tv te espera';
+            $data += [
+                'title' => $subject,
+                'body'  => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
+                         . '<p style="margin:0;">Elegiste el plan ' . e($planName) . ' ('
+                         . ($row ? e($usd($row->amount)) . ' / ' . $per : '') . ') y no llegaste a terminar el pago. '
+                         . 'Tu suscripción te espera: retómala donde la dejaste.</p>' . $special,
+                'rows'  => $rows,
+                'note'  => 'Puedes cancelar cuando quieras.',
+            ];
+        } elseif ($step === 2) {
+            $subject = '¿Te quedaste a medias?';
+            $data += [
+                'title' => $subject,
+                'body'  => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
+                         . '<p style="margin:0;">Tu suscripción a Yammbo Tv sigue sin completarse. '
+                         . 'Cancela cuando quieras, sin compromiso. Si tuviste un problema con el pago, '
+                         . 'escríbenos a <a href="mailto:support@yammbo.com" style="color:#FF4D55;text-decoration:none;">support@yammbo.com</a> '
+                         . 'y lo resolvemos.</p>' . $special,
+                'rows'  => $rows,
+            ];
+        } else {
+            // La oferta es siempre sobre el plan MENSUAL de su nivel, aunque el intento fuera anual.
+            $monthly = Pricing::priceFor((int) $a->plan_id, $tier, 'month');
+            $full = $monthly ? (float) $monthly->amount : 0.0;
+            $half = self::halfPrice($full);
+            $subject = 'Tu primer mes a mitad de precio — 48 horas';
+            $data += [
+                'title' => 'Tu primer mes a mitad de precio',
+                'body'  => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
+                         . '<p style="margin:0 0 14px 0;">Para que termines tu suscripción, tienes el 50 % de descuento en tu primer mes. '
+                         . 'La oferta dura 48 horas.</p>'
+                         . '<p style="margin:0;"><span style="color:#737373;font-size:16px;text-decoration:line-through;">' . e($usd($full)) . '</span> '
+                         . '<span style="color:#ffffff;font-size:30px;font-weight:800;">' . e($usd($half)) . '</span> '
+                         . '<span style="color:#a3a3a3;">el primer mes</span></p>'
+                         . '<p style="margin:10px 0 0 0;">Después, ' . e($usd($full)) . ' / mes. Cancela cuando quieras.</p>' . $special,
+                'rows'  => ['Plan' => $planName, 'Ciclo' => 'Mensual', 'Primer mes' => $usd($half), 'Después' => $usd($full) . ' / mes'],
+                'note'  => 'Si tuviste un problema con el pago, escríbenos a support@yammbo.com.',
+            ];
+        }
+
+        return self::send($user->email, $subject, $data);
+    }
+
+    /** Mitad del precio en céntimos, redondeando a la baja como Stripe (2.99 -> 1.49). */
+    public static function halfPrice(float $amount): float
+    {
+        return intdiv((int) round($amount * 100), 2) / 100;
     }
 }

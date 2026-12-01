@@ -13,6 +13,7 @@ return [
         'per_year' => '/yr',
         'pay_card' => 'Pay with card',
         'pay_paypal' => 'Pay with PayPal',
+        'special_price' => 'Special price for :country',
         'no_plans_title' => 'No plans available',
         'no_plans_body' => 'Try again later or contact support.',
         'redirecting' => 'Redirecting to secure checkout…',

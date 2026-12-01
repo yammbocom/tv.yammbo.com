@@ -25,6 +25,7 @@ class Subscription extends Model
         'vendor_customer_id',
         'vendor_subscription_id',
         'cycle',
+        'tier',
         'status',
         'seats',
         'trial_ends_at',

@@ -321,33 +321,14 @@ Route::post('/pricing/checkout', function (\Illuminate\Http\Request $request) {
         abort(404, 'Plan no encontrado');
     }
 
-    $priceId = $validated['billing_cycle'] === 'monthly'
-        ? $plan->monthly_price_id
-        : $plan->yearly_price_id;
-    if (! $priceId) {
-        abort(422, 'El plan no tiene precio configurado para ese ciclo');
+    // Ya paga: un segundo checkout crearía otra suscripción que cobra aparte.
+    if (\App\Support\TvCheckout::hasPaidSubscription($user)) {
+        return redirect('/mi-suscripcion');
     }
 
-    $secretKey = config('yammbo.stripe.secret_key');
-    if (! $secretKey) {
-        abort(500, 'Stripe no configurado');
-    }
-
-    $stripe = new \Stripe\StripeClient($secretKey);
-    $session = $stripe->checkout->sessions->create([
-        'mode' => 'subscription',
-        'line_items' => [[
-            'price' => $priceId,
-            'quantity' => 1,
-        ]],
-        'metadata' => [
-            'billable_type' => 'user',
-            'billable_id' => $user->id,
-            'plan_id' => $plan->id,
-            'billing_cycle' => $validated['billing_cycle'],
-        ],
-        'client_reference_id' => (string) $user->id,
-        'customer_email' => $user->email,
+    // El precio lo elige el servidor según el país (ver TvCheckout::start).
+    $session = \App\Support\TvCheckout::start($user, $plan, $validated['billing_cycle'], 'web', [
+        'metadata_cycle' => $validated['billing_cycle'],
         'success_url' => url('/precios-tv/listo?src=web'),
         'cancel_url' => url('/pricing'),
     ]);
@@ -457,6 +438,11 @@ Route::get('/logout', function (\Illuminate\Http\Request $request) {
 Route::get('/precios-tv', [\App\Http\Controllers\AppTv\TvCheckoutController::class, 'plans'])->middleware('web')->name('tv.precios');
 Route::post('/precios-tv/checkout', [\App\Http\Controllers\AppTv\TvCheckoutController::class, 'checkout'])->middleware('web')->name('tv.precios.checkout');
 Route::get('/precios-tv/listo', [\App\Http\Controllers\AppTv\TvCheckoutController::class, 'done'])->middleware('web')->name('tv.precios.listo');
+
+// Correos de checkout abandonado: reanudar el pago y darse de baja. Enlaces firmados.
+Route::get('/pago/continuar/{attempt}', [\App\Http\Controllers\AppTv\CheckoutRecoveryController::class, 'resume'])->middleware(['web', 'signed'])->name('checkout.resume');
+Route::get('/correos/baja/{user}', [\App\Http\Controllers\AppTv\CheckoutRecoveryController::class, 'unsubscribeForm'])->middleware(['web', 'signed'])->name('marketing.unsubscribe');
+Route::post('/correos/baja/{user}', [\App\Http\Controllers\AppTv\CheckoutRecoveryController::class, 'unsubscribe'])->middleware(['web', 'signed'])->name('marketing.unsubscribe.confirm');
 
 // QR en PNG para pantallas nativas de la app de TV (Android no lee SVG).
 Route::get('/qr.png', \App\Http\Controllers\AppTv\QrPngController::class)->name('tv.qr.png');

@@ -14,6 +14,7 @@ return [
         'per_year' => '/año',
         'pay_card' => 'Pagar con tarjeta',
         'pay_paypal' => 'Pagar con PayPal',
+        'special_price' => 'Precio especial para :country',
         'no_plans_title' => 'No hay planes disponibles',
         'no_plans_body' => 'Vuelve más tarde o contacta soporte.',
         'redirecting' => 'Redirigiendo al pago seguro…',

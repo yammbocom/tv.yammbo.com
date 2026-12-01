@@ -77,6 +77,7 @@ return [
         'cta_choose' => 'Choose plan',
         'cta_current' => 'Current plan',
         'cta_login' => 'Sign in to subscribe',
+        'special_price' => 'Special price for :country',
     ],
 
     // Plan blurbs live here, not in the `plans.description` column: that column

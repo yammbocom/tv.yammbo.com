@@ -59,7 +59,18 @@ class AppTvPaymentController extends Controller
                 'expand' => ['subscription'],
             ]);
 
-            if ($session->payment_status !== 'paid' && $session->status !== 'complete') {
+            // Solo con el dinero dentro: una sesión 'complete' con pago asíncrono
+            // aún sin cobrar ('unpaid') no activa nada; ya lo hará el webhook.
+            if (! in_array($session->payment_status, ['paid', 'no_payment_required'], true)) {
+                return false;
+            }
+
+            // La sesión tiene que ser de este usuario: si no, cualquiera con un
+            // cs_ ajeno se quedaba la suscripción de otro.
+            $owner = $session->metadata->billable_id ?? null;
+            if ($owner === null || (int) $owner !== (int) $user->id) {
+                \Log::warning('confirmStripeSession: sesión de otro usuario', ['session' => $session->id, 'user' => $user->id]);
+
                 return false;
             }
 
@@ -70,6 +81,7 @@ class AppTvPaymentController extends Controller
             $planId = (int) ($session->metadata->plan_id ?? $session->metadata->yambo_plan_id ?? 0);
             $priceId = (string) ($session->metadata->yambo_price_id ?? '');
             $cycle = (string) ($session->metadata->billing_cycle ?? $session->metadata->yambo_cycle ?? 'month');
+            $cycle = in_array($cycle, ['year', 'yearly'], true) ? 'year' : 'month';
 
             if ($planId <= 0) {
                 $plan = Plan::where('monthly_price_id', $priceId)
@@ -80,21 +92,22 @@ class AppTvPaymentController extends Controller
                 }
             }
 
-            $ends = null;
-            if (is_object($session->subscription) && isset($session->subscription->current_period_end)) {
-                $ends = Carbon::createFromTimestamp($session->subscription->current_period_end);
-            } elseif ($cycle === 'year') {
-                $ends = Carbon::now()->addYear();
-            } else {
-                $ends = Carbon::now()->addMonth();
+            // Si el webhook ya la activó, no se toca (antes se pisaba su fila).
+            $existing = Subscription::where('vendor_slug', 'stripe')->where('vendor_subscription_id', $vendorSubscriptionId)->first();
+            if ($existing) {
+                return (int) $existing->billable_id === (int) $user->id;
             }
 
-            Subscription::updateOrCreate(
+            // ends_at NULL, igual que el webhook: una suscripción de Stripe dura
+            // hasta que Stripe diga que se acabó (customer.subscription.updated con
+            // cancel_at, o .deleted). Con una fecha de fin a un mes, la tarea
+            // horaria subscriptions:cancel-expired podía cancelar a un cliente que
+            // sigue pagando si el aviso de renovación llegaba tarde.
+            try {
+                Subscription::create(
                 [
                     'vendor_slug' => 'stripe',
                     'vendor_subscription_id' => $vendorSubscriptionId,
-                ],
-                [
                     'billable_type' => 'user',
                     'billable_id' => $user->id,
                     'plan_id' => $planId ?: 1,
@@ -103,11 +116,23 @@ class AppTvPaymentController extends Controller
                     'cycle' => $cycle,
                     'status' => 'active',
                     'seats' => 1,
-                    'ends_at' => $ends,
-                    'last_payment_at' => Carbon::now(),
-                    'next_payment_at' => $ends,
+                    // Sin last_payment_at/next_payment_at: esas columnas no existen
+                    // en la tabla y el INSERT fallaba (el pago nunca se confirmaba).
+                    'ends_at' => null,
                 ]
-            );
+                );
+            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                // El webhook la creó entre el first() y el create().
+                return (int) Subscription::where('vendor_slug', 'stripe')->where('vendor_subscription_id', $vendorSubscriptionId)->value('billable_id') === (int) $user->id;
+            }
+            // Igual que el webhook: rol del plan (cancel() lo devuelve a
+            // 'registered' al acabar). El recibo lo manda el webhook.
+            $plan = Plan::find($planId ?: 1);
+            if ($plan && $plan->role) {
+                $user->syncRoles([]);
+                $user->assignRole($plan->role->name);
+            }
+            $user->clearUserCache();
 
             return true;
         } catch (\Throwable $e) {

@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Stripe\Checkout\Session;
 use Stripe\Exception\SignatureVerificationException;
 use Stripe\Stripe;
@@ -41,10 +42,25 @@ class StripeWebhook extends Controller
                 $sig_header,
                 config('yammbo.stripe.webhook_secret')
             );
-        } catch (UnexpectedValueException $e) {
+        } catch (UnexpectedValueException|SignatureVerificationException $e) {
+            // Antes el 400 no dejaba rastro: 14 entregas rechazadas en noviembre
+            // sin forma de saber de dónde venían. El cuerpo sin verificar solo se
+            // usa para el log (livemode=false = endpoint del modo de prueba).
+            $raw = json_decode($payload, true) ?: [];
+            self::log()->warning('rechazado', [
+                'motivo' => class_basename($e).': '.$e->getMessage(),
+                'evento' => $raw['id'] ?? null,
+                'tipo' => $raw['type'] ?? null,
+                'livemode' => $raw['livemode'] ?? null,
+                'api_version' => $raw['api_version'] ?? null,
+            ]);
+
             return response('', 400);
-        } catch (SignatureVerificationException $e) {
-            return response('', 400);
+        }
+
+        self::log()->info('recibido', ['evento' => $event->id, 'tipo' => $event->type, 'livemode' => $event->livemode]);
+        if ($event->livemode) {
+            Cache::forever('stripe_webhook_last_ok', ['at' => now()->toIso8601String(), 'type' => $event->type, 'id' => $event->id]);
         }
 
         if ($event->type == 'checkout.session.completed'
@@ -58,19 +74,43 @@ class StripeWebhook extends Controller
 
             $subscription = Subscription::where('vendor_subscription_id', $stripeSubscription->id)->first();
             if (isset($subscription)) {
-                // El intervalo es 'year' o 'month'.
-                $subscriptionCycle = $stripeSubscription->plan->interval;
+                // El intervalo es 'year' o 'month'. `plan` existe con la versión
+                // de API de la cuenta (2024-12-18.acacia); el precio del primer
+                // item vale para cualquier versión.
+                $price = $stripeSubscription->items->data[0]->price ?? null;
+                $subscriptionCycle = $price->recurring->interval ?? ($stripeSubscription->plan->interval ?? null);
+                $priceId = $price->id ?? ($stripeSubscription->plan->id ?? null);
                 $plan_price_column = ($subscriptionCycle == 'year') ? 'yearly_price_id' : 'monthly_price_id';
-                $updatedPlan = Plan::where($plan_price_column, $stripeSubscription->plan->id)->first();
+                $updatedPlan = $priceId ? Plan::where($plan_price_column, $priceId)->first() : null;
 
-                // Lo que hacía Wave\User::switchPlans(), en línea: ese método
-                // exige un Wave\Plan y aquí llega un App\Models\Plan, así que
-                // llamarlo lanzaba TypeError y el webhook devolvía 500.
-                $subscription->user->syncRoles([]);
-                $subscription->user->assignRole($updatedPlan->role->name);
+                if ($updatedPlan && $subscription->user) {
+                    // Lo que hacía Wave\User::switchPlans(), en línea: ese método
+                    // exige un Wave\Plan y aquí llega un App\Models\Plan, así que
+                    // llamarlo lanzaba TypeError y el webhook devolvía 500.
+                    $subscription->user->syncRoles([]);
+                    $subscription->user->assignRole($updatedPlan->role->name);
+                    $subscription->cycle = $subscriptionCycle;
+                    $subscription->plan_id = $updatedPlan->id;
+                } else {
+                    // Precio que no es de ningún plan: se conserva el plan y se
+                    // sigue con la fecha de fin (antes: 500 y Stripe reintentando).
+                    self::log()->warning('precio sin plan', ['evento' => $event->id, 'price' => $priceId]);
+                }
 
-                $subscription->cycle = $subscriptionCycle;
-                $subscription->plan_id = $updatedPlan->id;
+                // Si Stripe la da por viva y aquí quedó cancelada (p. ej. la tarea
+                // horaria cortó por una fecha de fin antigua), se reactiva.
+                // Se pregunta a Stripe el estado de AHORA: un updated viejo que
+                // llega tras el .deleted (Stripe no garantiza orden) no revive nada.
+                if (in_array($stripeSubscription->status ?? '', ['active', 'trialing'], true) && $subscription->status !== 'active') {
+                    $live = (new \Stripe\StripeClient(config('yammbo.stripe.secret_key')))->subscriptions->retrieve($stripeSubscription->id)->status;
+                    if (in_array($live, ['active', 'trialing'], true)) {
+                        self::log()->warning('reactivada', ['evento' => $event->id, 'sub' => $subscription->id, 'antes' => $subscription->status]);
+                        $subscription->status = 'active';
+                    } else {
+                        // Terminada de verdad: no tocar nada más de la fila.
+                        return response('', 200);
+                    }
+                }
 
                 // cancel_at con valor = el usuario canceló y sigue hasta esa fecha.
                 if (is_null($stripeSubscription->cancel_at)) {
@@ -80,7 +120,7 @@ class StripeWebhook extends Controller
                 }
 
                 $subscription->save();
-                $subscription->user->clearUserCache();
+                $subscription->user?->clearUserCache();
             }
         }
 
@@ -107,7 +147,10 @@ class StripeWebhook extends Controller
         if ($event->type == 'invoice.payment_failed') {
             try {
                 $inv = $event->data->object;
-                $sub = Subscription::where('vendor_subscription_id', $inv->subscription)->first();
+                $subId = self::invoiceSubscription($inv);
+                // Sin suscripción (factura suelta): where(col, null) sería
+                // whereNull y casaría con las filas de promoción.
+                $sub = $subId ? Subscription::where('vendor_slug', 'stripe')->where('vendor_subscription_id', $subId)->first() : null;
                 if ($sub && $sub->user) {
                     $plan = \App\Models\Plan::find($sub->plan_id);
                     // Marca para que la TV pueda avisarlo al abrir
@@ -128,7 +171,8 @@ class StripeWebhook extends Controller
         if ($event->type == 'invoice.paid') {
             try {
                 $inv = $event->data->object;
-                $sub = Subscription::where('vendor_subscription_id', $inv->subscription)->first();
+                $subId = self::invoiceSubscription($inv);
+                $sub = $subId ? Subscription::where('vendor_slug', 'stripe')->where('vendor_subscription_id', $subId)->first() : null;
                 if ($sub && $sub->user && ($inv->billing_reason ?? '') === 'subscription_cycle') {
                     $plan = \App\Models\Plan::find($sub->plan_id);
                     \Illuminate\Support\Facades\Cache::forget('pago_fallido_'.$sub->user->id);
@@ -149,47 +193,60 @@ class StripeWebhook extends Controller
     {
         Stripe::setApiKey(config('yammbo.stripe.secret_key'));
 
-        // Idempotente: Stripe reintenta y puede entregar el mismo evento varias
-        // veces, incluso a la vez.
+        // Stripe reintenta y puede entregar el mismo evento varias veces, incluso
+        // a la vez. Cache::add es atómico: solo una entrega procesa la sesión.
+        // Si algo falla se suelta el cerrojo y se relanza (500), para que el
+        // reintento de Stripe la active. Antes el cerrojo se ponía 24 h ANTES
+        // de procesar y un fallo a medias dejaba el pago sin activar.
+        // La red de verdad es el UNIQUE (vendor_slug, vendor_subscription_id).
         $cacheKey = 'stripe_checkout_session_'.$session_id;
-        if (Cache::has($cacheKey)) {
+        if (! Cache::add($cacheKey, true, now()->addMinutes(10))) {
             return;
         }
 
-        Cache::put($cacheKey, true, now()->addHours(24));
+        try {
+            $checkout_session = Session::retrieve($session_id);
 
-        $checkout_session = Session::retrieve($session_id);
+            if ($checkout_session->payment_status == 'unpaid') {
+                // Pago asíncrono aún sin cobrar: se suelta el cerrojo para que
+                // checkout.session.async_payment_succeeded la active al llegar.
+                Cache::forget($cacheKey);
 
-        if ($checkout_session->payment_status != 'unpaid') {
-
-            $existingSubscription = Subscription::where('vendor_subscription_id', $checkout_session->subscription)->first();
-            if ($existingSubscription) {
-                // Segunda red por si el evento llega de nuevo pasadas las 24 h.
                 return;
             }
 
-            $billable_id = $checkout_session->metadata->billable_id;
-            $billable_type = $checkout_session->metadata->billable_type;
-            $plan_id = $checkout_session->metadata->plan_id;
-            $billing_cycle = $checkout_session->metadata->billing_cycle;
+            $existing = Subscription::where('vendor_subscription_id', $checkout_session->subscription)->first();
+            if ($existing) {
+                // Ya activada (otra entrega o la confirmación de la app). Si la
+                // activó la app, aquí aún falta el recibo.
+                if ($existing->user) {
+                    self::sendFirstReceipt($existing->user, $checkout_session->subscription, Plan::find($existing->plan_id), $existing->cycle);
+                }
 
-            $user = User::find($billable_id);
+                return;
+            }
 
-            $plan = Plan::find($plan_id);
-            $user->syncRoles([]);
-            $user->assignRole($plan->role->name);
+            $billable_id = $checkout_session->metadata->billable_id ?? null;
+            $billable_type = $checkout_session->metadata->billable_type ?? 'user';
+            $plan_id = $checkout_session->metadata->plan_id ?? null;
+            // Los tres checkouts mandan 'monthly'/'yearly' o 'month'/'year'; en
+            // la BD y en la app el ciclo es 'month'/'year'.
+            $billing_cycle = in_array($checkout_session->metadata->billing_cycle ?? '', ['yearly', 'year'], true) ? 'year' : 'month';
 
-            // Recibo de la primera compra
+            $user = $billable_id ? User::find($billable_id) : null;
+            $plan = $plan_id ? Plan::find($plan_id) : null;
+            if (! $user || ! $plan) {
+                // Cobrado pero sin a quién activar: reintentar no lo arregla.
+                self::log()->error('pago sin usuario o plan', [
+                    'evento' => $event->id, 'session' => $session_id,
+                    'billable_id' => $billable_id, 'plan_id' => $plan_id,
+                ]);
+
+                return;
+            }
+
             try {
-                \App\Support\YamboMail::receipt($user, array_filter([
-                    'Plan' => $plan ? $plan->name : null,
-                    'Ciclo' => $billing_cycle === 'yearly' ? 'Anual' : 'Mensual',
-                    'Fecha' => now()->format('d/m/Y'),
-                    'Metodo' => 'Stripe',
-                ]));
-            } catch (\Throwable $e) { \Log::warning('mail recibo compra: '.$e->getMessage()); }
-
-            Subscription::create([
+                Subscription::create([
                 'billable_type' => $billable_type,
                 'billable_id' => $billable_id,
                 'plan_id' => $plan_id,
@@ -199,9 +256,56 @@ class StripeWebhook extends Controller
                 'cycle' => $billing_cycle,
                 'status' => 'active',
                 'seats' => 1,
-            ]);
+                ]);
+            } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+                // La confirmación de la app la creó a la vez: ya tiene rol; falta el recibo.
+                Cache::forget($cacheKey);
+                self::sendFirstReceipt($user, $checkout_session->subscription, $plan, $billing_cycle);
 
+                return;
+            }
+
+            $user->syncRoles([]);
+            $user->assignRole($plan->role->name);
             $user->clearUserCache();
+            self::log()->info('activada', ['evento' => $event->id, 'user' => $user->id, 'plan' => $plan->id, 'ciclo' => $billing_cycle]);
+        } catch (\Throwable $e) {
+            Cache::forget($cacheKey);
+            self::log()->error('fallo al activar', ['evento' => $event->id, 'session' => $session_id, 'error' => $e->getMessage()]);
+            throw $e;
         }
+
+        // Recibo de la primera compra, ya con el acceso activado.
+        self::sendFirstReceipt($user, $checkout_session->subscription, $plan, $billing_cycle);
+    }
+
+    /** Recibo de alta, una sola vez por suscripción aunque Stripe reintente. */
+    private static function sendFirstReceipt(User $user, ?string $vendorSubscriptionId, ?Plan $plan, ?string $cycle): void
+    {
+        if (! $vendorSubscriptionId || ! Cache::add('stripe_first_receipt_'.$vendorSubscriptionId, true, now()->addDays(30))) {
+            return;
+        }
+        try {
+            \App\Support\YamboMail::receipt($user, array_filter([
+                'Plan' => $plan?->name,
+                'Ciclo' => $cycle === 'year' ? 'Anual' : 'Mensual',
+                'Fecha' => now()->format('d/m/Y'),
+                'Metodo' => 'Stripe',
+            ]));
+        } catch (\Throwable $e) { Log::warning('mail recibo compra: '.$e->getMessage()); }
+    }
+
+    /** `invoice.subscription` en acacia (la versión de la cuenta); desde basil va en `parent`. */
+    private static function invoiceSubscription($inv): ?string
+    {
+        $id = $inv->subscription ?? ($inv->parent->subscription_details->subscription ?? null);
+
+        return is_object($id) ? $id->id : $id;
+    }
+
+    /** Log propio: los rechazos de prueba no deben contar como avisos de laravel.log. */
+    private static function log(): \Psr\Log\LoggerInterface
+    {
+        return Log::build(['driver' => 'daily', 'path' => storage_path('logs/stripe-webhook.log'), 'days' => 90]);
     }
 }

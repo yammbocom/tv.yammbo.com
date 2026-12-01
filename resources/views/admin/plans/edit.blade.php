@@ -2,77 +2,79 @@
 
 @section('title', 'Editar plan')
 
-@section('content')
-    <a href="{{ route('panel.plans.index') }}" class="text-xs text-[#a3a3a3] hover:text-white">&larr; Volver a planes</a>
+@section('header')
+    <div class="p-head">
+        <div>
+            <p class="p-crumb"><a href="{{ route('panel.plans.index') }}">Dinero · Planes</a></p>
+            <h1>Editar plan {{ $plan->name }}</h1>
+            <p class="lead">Cambia el nombre, los precios que se muestran y el rol que recibe quien lo contrata.</p>
+        </div>
+    </div>
+@endsection
 
-    <div class="mt-4 max-w-xl rounded-lg border border-[#262626] bg-[#0a0a0a] p-6">
-        <form method="POST" action="{{ route('panel.plans.update', $plan) }}" class="space-y-5">
+@section('content')
+    <div class="card card-pad">
+        <form method="POST" action="{{ route('panel.plans.update', $plan) }}" class="form">
             @csrf
             @method('PUT')
 
-            <div>
-                <label for="name" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Nombre</label>
-                <input type="text" id="name" name="name" value="{{ old('name', $plan->name) }}" required
-                       class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-            </div>
+            <div class="form-grid" style="align-items:start">
+                <div class="field">
+                    <label for="name">Nombre</label>
+                    <input type="text" id="name" name="name" class="input" value="{{ old('name', $plan->name) }}" required>
+                </div>
 
-            <div>
-                <label for="description" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Descripción</label>
-                <textarea id="description" name="description" rows="3"
-                          class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">{{ old('description', $plan->description) }}</textarea>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label for="monthly_price" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Precio mensual</label>
-                    <input type="text" id="monthly_price" name="monthly_price" value="{{ old('monthly_price', $plan->monthly_price) }}"
-                           class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-                </div>
-                <div>
-                    <label for="yearly_price" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Precio anual</label>
-                    <input type="text" id="yearly_price" name="yearly_price" value="{{ old('yearly_price', $plan->yearly_price) }}"
-                           class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label for="monthly_price_id" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Price ID mensual (Stripe)</label>
-                    <input type="text" id="monthly_price_id" name="monthly_price_id" value="{{ old('monthly_price_id', $plan->monthly_price_id) }}"
-                           class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-                </div>
-                <div>
-                    <label for="yearly_price_id" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Price ID anual (Stripe)</label>
-                    <input type="text" id="yearly_price_id" name="yearly_price_id" value="{{ old('yearly_price_id', $plan->yearly_price_id) }}"
-                           class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-                <div>
-                    <label for="sort_order" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Orden</label>
-                    <input type="number" id="sort_order" name="sort_order" value="{{ old('sort_order', $plan->sort_order) }}"
-                           class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-                </div>
-                <div>
-                    <label for="role_id" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Rol asociado</label>
-                    <select id="role_id" name="role_id" required
-                            class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
+                <div class="field">
+                    <label for="role_id">Rol asociado</label>
+                    <select id="role_id" name="role_id" class="select" required>
                         @foreach($roles as $role)
                             <option value="{{ $role->id }}" @selected(old('role_id', $plan->role_id) == $role->id)>{{ $role->name }}</option>
                         @endforeach
                     </select>
+                    <p class="help">El rol que se asigna al usuario al contratar este plan.</p>
+                </div>
+
+                <div class="field full">
+                    <label for="description">Descripción</label>
+                    <textarea id="description" name="description" class="textarea" rows="3">{{ old('description', $plan->description) }}</textarea>
+                </div>
+
+                <div class="field">
+                    <label for="monthly_price">Precio mensual (USD)</label>
+                    <input type="text" id="monthly_price" name="monthly_price" class="input" value="{{ old('monthly_price', $plan->monthly_price) }}">
+                </div>
+
+                <div class="field">
+                    <label for="yearly_price">Precio anual (USD)</label>
+                    <input type="text" id="yearly_price" name="yearly_price" class="input" value="{{ old('yearly_price', $plan->yearly_price) }}">
+                    <p class="help">Solo cambia lo que se muestra: el cobro lo marcan los Price IDs de Stripe.</p>
+                </div>
+
+                <div class="field">
+                    <label for="monthly_price_id">Price ID mensual (Stripe)</label>
+                    <input type="text" id="monthly_price_id" name="monthly_price_id" class="input mono" value="{{ old('monthly_price_id', $plan->monthly_price_id) }}">
+                </div>
+
+                <div class="field">
+                    <label for="yearly_price_id">Price ID anual (Stripe)</label>
+                    <input type="text" id="yearly_price_id" name="yearly_price_id" class="input mono" value="{{ old('yearly_price_id', $plan->yearly_price_id) }}">
+                </div>
+
+                <div class="field">
+                    <label for="sort_order">Orden</label>
+                    <input type="number" id="sort_order" name="sort_order" class="input" value="{{ old('sort_order', $plan->sort_order) }}">
+                    <p class="help">Los números menores salen primero.</p>
+                </div>
+
+                <div class="field">
+                    <span class="label">Visibilidad</span>
+                    <label class="check"><input type="checkbox" id="active" name="active" value="1" @checked(old('active', $plan->active))> Plan activo (visible en /pricing)</label>
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
-                <input type="checkbox" id="active" name="active" value="1" @checked(old('active', $plan->active))
-                       class="rounded border-[#404040] bg-[#0a0a0a] text-[#FF4D55] focus:ring-[#E50914]">
-                <label for="active" class="text-sm text-[#a3a3a3]">Plan activo (visible en /pricing)</label>
-            </div>
-
-            <div class="pt-2">
-                <button type="submit" class="rounded-md bg-[#E50914] hover:bg-[#B0070F] px-4 py-2 text-sm font-semibold text-white">Guardar cambios</button>
+            <div class="form-actions">
+                <a href="{{ route('panel.plans.index') }}" class="btn btn-ghost">Cancelar</a>
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
             </div>
         </form>
     </div>

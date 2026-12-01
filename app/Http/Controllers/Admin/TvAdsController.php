@@ -14,10 +14,21 @@ use Illuminate\View\View;
 /** Anuncios propios de la app de TV (video antes de una pelicula o capitulo). */
 class TvAdsController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        // Búsqueda por nombre y filtro de estado (activos / pausados).
+        $q = trim((string) $request->query('q', ''));
+        $estado = in_array($request->query('estado'), ['activas', 'inactivas'], true) ? $request->query('estado') : null;
+
         return view('admin.tv-ads.index', [
-            'ads' => TvAd::orderByDesc('id')->get(),
+            'ads' => TvAd::query()
+                ->when($q !== '', fn ($w) => $w->where('name', 'like', '%'.addcslashes($q, '%_\\').'%'))
+                ->when($estado, fn ($w) => $w->where('active', $estado === 'activas'))
+                ->orderByDesc('id')
+                ->paginate(24)
+                ->withQueryString(),
+            'q' => $q,
+            'estado' => $estado,
             'settings' => AppAds::settings(),
             'ad' => new TvAd(['skip_after' => 5, 'audience' => 'trial', 'weight' => 1, 'active' => true]),
         ]);

@@ -4,24 +4,93 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Subscription;
+use App\Support\PanelLabels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SubscriptionController extends Controller
 {
+    /** Valores reales de vendor_slug en la tabla (los que muestra el select). */
+    private const VENDORS = ['stripe', 'promo', 'manual', 'trial'];
+
     public function index(Request $request): View
     {
-        $status = $request->query('status', '');
+        [$search, $status, $vendor] = $this->filters($request);
 
-        $subscriptions = Subscription::with(['user', 'plan'])
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
+        $subscriptions = $this->filteredQuery($search, $status, $vendor)
+            ->with(['user', 'plan'])
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.subscriptions.index', compact('subscriptions', 'status'));
+        $vendors = self::VENDORS;
+
+        return view('admin.subscriptions.index', compact('subscriptions', 'search', 'status', 'vendor', 'vendors'));
+    }
+
+    /** CSV con los mismos filtros que el listado (sin ids de Stripe ni datos de pago). */
+    public function export(Request $request): StreamedResponse
+    {
+        [$search, $status, $vendor] = $this->filters($request);
+        $query = $this->filteredQuery($search, $status, $vendor)->with(['user', 'plan']);
+        $tz = 'America/Managua';
+        $fmt = fn ($v) => $v ? \Carbon\Carbon::parse($v)->timezone($tz)->format('d/m/Y H:i') : '';
+
+        return response()->streamDownload(function () use ($query, $fmt) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM para que Excel lea UTF-8
+            fputcsv($out, ['ID', 'Usuario', 'Email', 'Plan', 'Origen', 'Estado', 'Ciclo', 'Fin de prueba', 'Fin', 'Alta'], ',', '"', '');
+
+            $query->chunkById(500, function ($chunk) use ($out, $fmt) {
+                foreach ($chunk as $s) {
+                    fputcsv($out, array_map([UserController::class, 'csvSafe'], [
+                        $s->id,
+                        $s->user->name ?? '',
+                        $s->user->email ?? '',
+                        $s->plan->name ?? '',
+                        PanelLabels::text('vendor', $s->vendor_slug),
+                        PanelLabels::text('status', $s->status),
+                        PanelLabels::text('cycle', $s->cycle),
+                        $fmt($s->trial_ends_at),
+                        $s->ends_at ? $fmt($s->ends_at) : 'Sin fin',
+                        $fmt($s->created_at),
+                    ]), ',', '"', '');
+                }
+            });
+            fclose($out);
+        }, 'suscripciones-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** @return array{0:string,1:string,2:string} búsqueda, estado (`active`|`cancelled`|crudo|vacío) y vendor */
+    private function filters(Request $request): array
+    {
+        $vendor = (string) $request->query('vendor', '');
+
+        return [
+            trim((string) $request->query('q', '')),
+            (string) $request->query('status', ''),
+            in_array($vendor, self::VENDORS, true) ? $vendor : '',
+        ];
+    }
+
+    private function filteredQuery(string $search, string $status, string $vendor)
+    {
+        return Subscription::query()
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('vendor_subscription_id', 'like', '%'.addcslashes($search, '%_\\').'%')
+                        ->orWhere(fn ($w) => $w->where('billable_type', 'user')
+                            ->whereIn('billable_id', fn ($u) => $u->select('id')->from('users')
+                                ->where(fn ($x) => $x->where('email', 'like', '%'.addcslashes($search, '%_\\').'%')->orWhere('name', 'like', '%'.addcslashes($search, '%_\\').'%'))));
+                });
+            })
+            ->when($status === 'active', fn ($q) => $q->whereIn('status', ['active', 'trialing']))
+            ->when($status === 'cancelled', fn ($q) => $q->whereIn('status', ['cancelled', 'canceled', 'expired']))
+            ->when(! in_array($status, ['', 'active', 'cancelled'], true), fn ($q) => $q->where('status', $status))
+            ->when($vendor !== '', fn ($q) => $q->where('vendor_slug', $vendor));
     }
 
     public function cancel(Subscription $subscription): RedirectResponse

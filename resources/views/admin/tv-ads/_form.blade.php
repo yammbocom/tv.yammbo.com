@@ -1,82 +1,73 @@
 {{-- Formulario de anuncio (crear y editar). Recibe $ad, $action, $method y $submit. --}}
-<style>
-    .tvf-grid{display:grid;gap:1.25rem}
-    @media (min-width:768px){.tvf-2{grid-template-columns:1fr 1fr}.tvf-3{grid-template-columns:1fr 1fr 1fr}}
-    .tvf-check{display:flex;align-items:center;gap:.6rem;font-size:.875rem;color:#fff}
-    .tvf-check input{width:1rem;height:1rem;accent-color:#E50914}
-    .tvf-help{font-size:.75rem;color:#a3a3a3;margin-top:.25rem}
-    .tvf-file{width:100%;font-size:.875rem;color:#a3a3a3}
-    .tvf-file::file-selector-button{margin-right:.75rem;border:1px solid #404040;background:#0a0a0a;color:#fff;border-radius:.375rem;padding:.4rem .8rem;cursor:pointer}
-</style>
-<form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="space-y-5">
+<form method="POST" action="{{ $action }}" enctype="multipart/form-data" class="form">
     @csrf
     @if($method !== 'POST') @method($method) @endif
 
-    <div>
-        <label for="name" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Nombre (solo para ti)</label>
-        <input type="text" id="name" name="name" value="{{ old('name', $ad->name) }}" required maxlength="80"
-               class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-    </div>
-
-    <div>
-        <label for="video" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Video MP4</label>
-        <input type="file" id="video" name="video" accept="video/mp4" class="tvf-file">
-        <p class="tvf-help">Hasta 96 MB. Recomendado: 1080p o 720p, H.264, entre 10 y 30 segundos.
-            @if($ad->video_url) Actual: <a href="{{ $ad->video_url }}" target="_blank" rel="noopener" class="text-[#a3a3a3] hover:text-white">ver video</a>. Sube otro solo si quieres cambiarlo. @endif</p>
-    </div>
-
-    <div>
-        <label for="video_url" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">O URL del video (en vez de subirlo)</label>
-        <input type="url" id="video_url" name="video_url" value="{{ old('video_url', str_starts_with((string) $ad->video_url, 'http') ? $ad->video_url : '') }}" placeholder="https://..."
-               class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-    </div>
-
-    <div>
-        <label for="link_text" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Texto en pantalla (opcional)</label>
-        <input type="text" id="link_text" name="link_text" value="{{ old('link_text', $ad->link_text) }}" maxlength="80" placeholder="Ej.: Pide ya en pedidos.ejemplo.com"
-               class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-    </div>
-
-    <div class="tvf-grid tvf-3">
-        <div>
-            <label for="skip_after" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Omitir tras (s)</label>
-            <input type="number" id="skip_after" name="skip_after" min="0" max="60" value="{{ old('skip_after', $ad->skip_after) }}" required
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-            <p class="tvf-help">0 = se puede omitir enseguida.</p>
+    <div class="form-grid" style="align-items:start">
+        <div class="field full">
+            <label for="name">Nombre (solo para ti)</label>
+            <input type="text" id="name" name="name" class="input" value="{{ old('name', $ad->name) }}" required maxlength="80">
         </div>
-        <div>
-            <label for="audience" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Quién lo ve</label>
-            <select id="audience" name="audience"
-                    class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
+
+        <div class="field">
+            <label for="video">Video MP4</label>
+            <input type="file" id="video" name="video" class="input" accept="video/mp4">
+            <p class="help">Hasta 96 MB. Recomendado: 1080p o 720p, H.264, entre 10 y 30 segundos.
+                @if($ad->video_url) Actual: <a href="{{ $ad->video_url }}" target="_blank" rel="noopener">ver video</a>. Sube otro solo si quieres cambiarlo. @endif</p>
+        </div>
+
+        <div class="field">
+            <label for="video_url">O URL del video (en vez de subirlo)</label>
+            <input type="url" id="video_url" name="video_url" class="input" value="{{ old('video_url', str_starts_with((string) $ad->video_url, 'http') ? $ad->video_url : '') }}" placeholder="https://...">
+            <p class="help">Tiene que empezar por https://.</p>
+        </div>
+
+        <div class="field full">
+            <label for="link_text">Texto en pantalla (opcional)</label>
+            <input type="text" id="link_text" name="link_text" class="input" value="{{ old('link_text', $ad->link_text) }}" maxlength="80" placeholder="Ej.: Pide ya en pedidos.ejemplo.com">
+        </div>
+
+        <div class="field">
+            <label for="skip_after">Omitir tras (s)</label>
+            <input type="number" id="skip_after" name="skip_after" class="input" min="0" max="60" value="{{ old('skip_after', $ad->skip_after) }}" required>
+            <p class="help">0 = se puede omitir enseguida.</p>
+        </div>
+
+        <div class="field">
+            <label for="audience">Quién lo ve</label>
+            <select id="audience" name="audience" class="select">
                 @foreach(\App\Support\TvAudience::LABELS as $k => $label)
                     <option value="{{ $k }}" @selected(old('audience', $ad->audience) === $k)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
-        <div>
-            <label for="weight" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Peso</label>
-            <input type="number" id="weight" name="weight" min="1" max="100" value="{{ old('weight', $ad->weight) }}" required
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-            <p class="tvf-help">Con varios anuncios, más peso = sale más veces.</p>
+
+        <div class="field">
+            <label for="weight">Peso</label>
+            <input type="number" id="weight" name="weight" class="input" min="1" max="100" value="{{ old('weight', $ad->weight) }}" required>
+            <p class="help">Con varios anuncios, más peso = sale más veces.</p>
+        </div>
+
+        <div class="field">
+            <span class="label">Estado</span>
+            <label class="check"><input type="checkbox" name="active" value="1" @checked(old('active', $ad->active))> Activo</label>
+        </div>
+
+        <div class="field">
+            <label for="starts_at">Desde (opcional)</label>
+            <input type="datetime-local" id="starts_at" name="starts_at" class="input" value="{{ old('starts_at', $ad->starts_at?->format('Y-m-d\TH:i')) }}">
+        </div>
+
+        <div class="field">
+            <label for="ends_at">Hasta (opcional)</label>
+            <input type="datetime-local" id="ends_at" name="ends_at" class="input" value="{{ old('ends_at', $ad->ends_at?->format('Y-m-d\TH:i')) }}">
         </div>
     </div>
 
-    <div class="tvf-grid tvf-2">
-        <div>
-            <label for="starts_at" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Desde (opcional)</label>
-            <input type="datetime-local" id="starts_at" name="starts_at" value="{{ old('starts_at', $ad->starts_at?->format('Y-m-d\TH:i')) }}"
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-        </div>
-        <div>
-            <label for="ends_at" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Hasta (opcional)</label>
-            <input type="datetime-local" id="ends_at" name="ends_at" value="{{ old('ends_at', $ad->ends_at?->format('Y-m-d\TH:i')) }}"
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-        </div>
-    </div>
-
-    <label class="tvf-check"><input type="checkbox" name="active" value="1" @checked(old('active', $ad->active))> Activo</label>
-
-    <div class="pt-2">
-        <button type="submit" class="rounded-md bg-[#E50914] hover:bg-[#B0070F] px-4 py-2 text-sm font-semibold text-white">{{ $submit }}</button>
+    <div class="form-actions">
+        @if($method !== 'POST')
+            <a href="{{ route('panel.tv-ads.index') }}" class="btn btn-ghost">Cancelar</a>
+        @endif
+        <button type="submit" class="btn btn-primary">{{ $submit }}</button>
     </div>
 </form>

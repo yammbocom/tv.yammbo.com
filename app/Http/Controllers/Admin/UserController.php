@@ -6,30 +6,144 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
+    /** Chips del listado: clave => etiqueta. */
+    private const FILTERS = [
+        '' => 'Todos',
+        'pagando' => 'Pagando',
+        'promo' => 'Promoción',
+        'sin' => 'Sin suscripción',
+        'sinnombre' => 'Sin nombre',
+    ];
+
     public function index(Request $request): View
     {
-        $search = trim((string) $request->query('search', ''));
+        [$search, $filter] = $this->filters($request);
 
-        $users = User::with('roles')
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            })
+        $users = $this->filteredQuery($search, $filter)
+            ->with('roles')
             ->orderByDesc('id')
             ->paginate(20)
             ->withQueryString();
 
-        $meta = \App\Support\PanelStats::usersMeta($users->pluck('id')->all());
+        $ids = $users->pluck('id')->all();
+        $meta = \App\Support\PanelStats::usersMeta($ids);
+        $subs = $this->currentSubs($ids);
+        $filters = self::FILTERS;
 
-        return view('admin.users.index', compact('users', 'search', 'meta'));
+        return view('admin.users.index', compact('users', 'search', 'filter', 'filters', 'meta', 'subs'));
+    }
+
+    /** CSV con los mismos filtros que el listado (sin datos sensibles). */
+    public function export(Request $request): StreamedResponse
+    {
+        [$search, $filter] = $this->filters($request);
+        $query = $this->filteredQuery($search, $filter)->with('roles');
+        $tz = 'America/Managua';
+        $fmt = fn ($v) => $v ? \Carbon\Carbon::parse($v)->timezone($tz)->format('d/m/Y H:i') : '';
+
+        return response()->streamDownload(function () use ($query, $fmt) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM para que Excel lea UTF-8
+            fputcsv($out, ['ID', 'Nombre', 'Email', 'Rol', 'Suscripción', 'Estado', 'Ciclo', 'Fin de suscripción', 'Aparatos activos', 'Última actividad', 'Alta'], ',', '"', '');
+
+            $query->chunkById(500, function ($chunk) use ($out, $fmt) {
+                $ids = $chunk->pluck('id')->all();
+                $meta = \App\Support\PanelStats::usersMeta($ids);
+                $subs = $this->currentSubs($ids);
+                foreach ($chunk as $u) {
+                    $s = $subs[$u->id] ?? null;
+                    $m = $meta[$u->id] ?? null;
+                    fputcsv($out, array_map([self::class, 'csvSafe'], [
+                        $u->id,
+                        $u->name,
+                        $u->email,
+                        $u->roles->pluck('name')->implode(', '),
+                        $s ? \App\Support\PanelLabels::text('vendor', $s->vendor_slug) : 'Sin suscripción',
+                        $s ? \App\Support\PanelLabels::text('status', $s->status) : '',
+                        $s ? \App\Support\PanelLabels::text('cycle', $s->cycle) : '',
+                        $s ? ($s->ends_at ? $fmt($s->ends_at) : 'Sin fin') : '',
+                        $m ? $m['devices'] : 0,
+                        $m ? $fmt($m['last_seen']) : '',
+                        $fmt($u->created_at),
+                    ]), ',', '"', '');
+                }
+            });
+            fclose($out);
+        }, 'usuarios-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** @return array{0:string,1:string} búsqueda y chip activo (`search` es el nombre antiguo del parámetro) */
+    private function filters(Request $request): array
+    {
+        $search = trim((string) $request->query('q', $request->query('search', '')));
+        $filter = (string) $request->query('f', '');
+
+        return [$search, array_key_exists($filter, self::FILTERS) ? $filter : ''];
+    }
+
+    private function filteredQuery(string $search, string $filter)
+    {
+        // Suscripción vigente: misma regla que la app (activa/en prueba y sin caducar)
+        $live = fn (?string $vendor = null) => function ($q) use ($vendor) {
+            $q->select(DB::raw(1))->from('subscriptions')
+                ->whereColumn('subscriptions.billable_id', 'users.id')
+                ->where('subscriptions.billable_type', 'user')
+                ->whereIn('subscriptions.status', ['active', 'trialing'])
+                ->where(fn ($w) => $w->whereNull('subscriptions.ends_at')->orWhere('subscriptions.ends_at', '>', now()))
+                ->when($vendor, fn ($w) => $w->where('subscriptions.vendor_slug', $vendor));
+        };
+
+        return User::query()
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', '%'.addcslashes($search, '%_\\').'%')
+                        ->orWhere('email', 'like', '%'.addcslashes($search, '%_\\').'%');
+                });
+            })
+            ->when($filter === 'pagando', fn ($q) => $q->whereExists($live('stripe')))
+            ->when($filter === 'promo', fn ($q) => $q->whereExists($live('promo')))
+            ->when($filter === 'sin', fn ($q) => $q->whereNotExists($live()))
+            ->when($filter === 'sinnombre', fn ($q) => $q->where(fn ($w) => $w->whereNull('name')->orWhere('name', '')));
+    }
+
+    /**
+     * Suscripción que da acceso a cada usuario (vigente) o, si no hay, la última.
+     *
+     * @return array<int, \App\Models\Subscription>
+     */
+    private function currentSubs(array $ids): array
+    {
+        if (! $ids) {
+            return [];
+        }
+        $out = [];
+        foreach (\App\Models\Subscription::where('billable_type', 'user')->whereIn('billable_id', $ids)->orderBy('id')->get() as $s) {
+            $live = in_array($s->status, ['active', 'trialing'], true)
+                && ($s->ends_at === null || \Carbon\Carbon::parse($s->ends_at)->isFuture());
+            $cur = $out[$s->billable_id] ?? null;
+            $curLive = $cur && in_array($cur->status, ['active', 'trialing'], true)
+                && ($cur->ends_at === null || \Carbon\Carbon::parse($cur->ends_at)->isFuture());
+            // Gana la vigente; entre iguales, la más reciente (orden por id asc)
+            if (! $cur || $live || ! $curLive) {
+                $out[$s->billable_id] = $s;
+            }
+        }
+
+        return $out;
+    }
+
+    /** Evita que Excel interprete como fórmula un texto que empieza por = + - @ */
+    public static function csvSafe(mixed $v): mixed
+    {
+        return is_string($v) && $v !== '' && str_contains("=+-@\t\r", $v[0]) ? "'".$v : $v;
     }
 
     public function edit(User $user): View

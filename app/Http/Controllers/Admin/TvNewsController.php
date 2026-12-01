@@ -19,11 +19,19 @@ class TvNewsController extends Controller
         'account' => 'Abrir Mi cuenta',
     ];
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $items = TvNews::orderByDesc('id')->take(100)->get();
+        // Búsqueda por título y filtro de estado (activas = publicadas, inactivas = ocultas).
+        $q = trim((string) $request->query('q', ''));
+        $estado = in_array($request->query('estado'), ['activas', 'inactivas'], true) ? $request->query('estado') : null;
+        $items = TvNews::query()
+            ->when($q !== '', fn ($w) => $w->where('title', 'like', '%'.addcslashes($q, '%_\\').'%'))
+            ->when($estado, fn ($w) => $w->where('active', $estado === 'activas'))
+            ->orderByDesc('id')
+            ->paginate(25)
+            ->withQueryString();
 
-        return view('admin.tv-news.index', ['items' => $items, 'news' => new TvNews(['audience' => 'all', 'popup' => true, 'active' => true, 'action' => 'none']), 'genres' => self::genres()]);
+        return view('admin.tv-news.index', ['items' => $items, 'q' => $q, 'estado' => $estado, 'news' => new TvNews(['audience' => 'all', 'popup' => true, 'active' => true, 'action' => 'none']), 'genres' => self::genres()]);
     }
 
     public function edit(TvNews $news): View

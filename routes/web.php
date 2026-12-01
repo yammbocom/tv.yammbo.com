@@ -389,11 +389,19 @@ Route::prefix('panel')->middleware(['auth', EnsurePanelAdmin::class])->name('pan
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
+    Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
     Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
     Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
     Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+    Route::get('/subscriptions/export', [SubscriptionController::class, 'export'])->name('subscriptions.export');
+
+    // 2026-12: aparatos (expulsar), ingresos (Stripe) y salud del sistema.
+    Route::get('/devices', [\App\Http\Controllers\Admin\DeviceController::class, 'index'])->name('devices.index');
+    Route::post('/devices/{device}/revoke', [\App\Http\Controllers\Admin\DeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');
+    Route::get('/revenue', [\App\Http\Controllers\Admin\RevenueController::class, 'index'])->name('revenue.index');
+    Route::get('/health', [\App\Http\Controllers\Admin\HealthController::class, 'index'])->name('health.index');
     Route::post('/subscriptions/{subscription}/cancel', [SubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
 
     Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');

@@ -1,95 +1,101 @@
-{{-- Formulario de novedad (crear y editar). Recibe $news, $action y $method. --}}
-<style>
-    .tvf-grid{display:grid;gap:1.25rem}
-    @media (min-width:768px){.tvf-2{grid-template-columns:1fr 1fr}}
-    .tvf-check{display:flex;align-items:center;gap:.6rem;font-size:.875rem;color:#fff}
-    .tvf-check input{width:1rem;height:1rem;accent-color:#E50914}
-    .tvf-help{font-size:.75rem;color:#a3a3a3;margin-top:.25rem}
-</style>
-<form method="POST" action="{{ $action }}" class="space-y-5">
+{{-- Formulario de novedad (crear y editar). Recibe $news, $action, $method y $submit. --}}
+<form method="POST" action="{{ $action }}" class="form">
     @csrf
     @if($method !== 'POST') @method($method) @endif
 
-    <div>
-        <label for="title" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Título</label>
-        <input type="text" id="title" name="title" value="{{ old('title', $news->title) }}" required maxlength="120"
-               class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-    </div>
+    <div class="form-grid" style="align-items:start">
+        <div class="field full">
+            <label for="title">Título</label>
+            <input type="text" id="title" name="title" class="input" value="{{ old('title', $news->title) }}" required maxlength="120">
+        </div>
 
-    <div>
-        <label for="body" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Mensaje</label>
-        <textarea id="body" name="body" rows="3" required maxlength="600"
-                  class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">{{ old('body', $news->body) }}</textarea>
-    </div>
+        <div class="field full">
+            <label for="body">Mensaje</label>
+            <textarea id="body" name="body" class="textarea" rows="3" required maxlength="600">{{ old('body', $news->body) }}</textarea>
+            <p class="help">Hasta 600 caracteres.</p>
+        </div>
 
-    <div>
-        <label for="image_url" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Imagen (opcional)</label>
-        <input type="url" id="image_url" name="image_url" value="{{ old('image_url', $news->image_url) }}" placeholder="https://..."
-               class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-        <p class="tvf-help">Horizontal (16:9) se ve mejor. Por ejemplo, el fondo de una película de TMDB.</p>
-    </div>
+        <div class="field full">
+            <label for="image_url">Imagen (opcional)</label>
+            <input type="url" id="image_url" name="image_url" class="input" value="{{ old('image_url', $news->image_url) }}" placeholder="https://...">
+            <p class="help">Horizontal (16:9) se ve mejor. Por ejemplo, el fondo de una película de TMDB.</p>
+            <img id="image_url_preview" alt="Vista previa de la imagen"
+                 style="display:none;width:100%;max-width:320px;aspect-ratio:16/9;object-fit:cover;border-radius:12px">
+        </div>
 
-    <div class="tvf-grid tvf-2">
-        <div>
-            <label for="action" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Botón</label>
-            <select id="action" name="action"
-                    class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
+        <div class="field">
+            <label for="action">Botón</label>
+            <select id="action" name="action" class="select">
                 @foreach(\App\Http\Controllers\Admin\TvNewsController::ACTIONS as $k => $label)
                     <option value="{{ $k }}" @selected(old('action', $news->action) === $k)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
-        <div>
-            <label for="action_value" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Podcast (solo si abre uno concreto)</label>
-            <input type="text" id="action_value" name="action_value" value="{{ old('action_value', $news->action_value) }}" placeholder="MPSP..."
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-        </div>
-    </div>
 
-    <div class="tvf-grid tvf-2">
-        <div>
-            <label for="audience" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Quién la ve</label>
-            <select id="audience" name="audience"
-                    class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
+        <div class="field">
+            <label for="action_value">Podcast (solo si abre uno concreto)</label>
+            <input type="text" id="action_value" name="action_value" class="input mono" value="{{ old('action_value', $news->action_value) }}" placeholder="MPSP...">
+            <p class="help">Identificador del podcast; empieza por MPSP.</p>
+        </div>
+
+        <div class="field">
+            <label for="audience">Quién la ve</label>
+            <select id="audience" name="audience" class="select">
                 @foreach(\App\Support\TvAudience::LABELS as $k => $label)
                     <option value="{{ $k }}" @selected(old('audience', $news->audience) === $k)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
-        <div>
-            <label for="genre" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Solo a quien le guste (opcional)</label>
-            <input type="text" id="genre" name="genre" list="tv-genres" maxlength="60" value="{{ old('genre', $news->genre) }}" placeholder="Por ejemplo: Acción"
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
+
+        <div class="field">
+            <label for="genre">Solo a quien le guste (opcional)</label>
+            <input type="text" id="genre" name="genre" class="input" list="tv-genres" maxlength="60" value="{{ old('genre', $news->genre) }}" placeholder="Por ejemplo: Acción">
             <datalist id="tv-genres">
                 @foreach($genres ?? [] as $g)
                     <option value="{{ $g }}">
                 @endforeach
             </datalist>
-            <p class="mt-1 text-[11px] text-[#a3a3a3]">Vacío = todos. Con un género, solo la reciben los perfiles que más ven ese género.</p>
+            <p class="help">Vacío = todos. Con un género, solo la reciben los perfiles que más ven ese género.</p>
+        </div>
+
+        <div class="field">
+            <label for="starts_at">Desde (opcional)</label>
+            <input type="datetime-local" id="starts_at" name="starts_at" class="input" value="{{ old('starts_at', $news->starts_at?->format('Y-m-d\TH:i')) }}">
+        </div>
+
+        <div class="field">
+            <label for="ends_at">Hasta (opcional)</label>
+            <input type="datetime-local" id="ends_at" name="ends_at" class="input" value="{{ old('ends_at', $news->ends_at?->format('Y-m-d\TH:i')) }}">
+        </div>
+
+        <div class="field full">
+            <label class="check"><input type="checkbox" name="popup" value="1" @checked(old('popup', $news->popup))> Mostrar como aviso al abrir la app</label>
+            <label class="check"><input type="checkbox" name="active" value="1" @checked(old('active', $news->active))> Publicada</label>
         </div>
     </div>
 
-    <div class="tvf-grid tvf-2">
-        <div class="flex flex-col gap-3 justify-end">
-            <label class="tvf-check"><input type="checkbox" name="popup" value="1" @checked(old('popup', $news->popup))> Mostrar como aviso al abrir la app</label>
-            <label class="tvf-check"><input type="checkbox" name="active" value="1" @checked(old('active', $news->active))> Publicada</label>
-        </div>
-    </div>
-
-    <div class="tvf-grid tvf-2">
-        <div>
-            <label for="starts_at" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Desde (opcional)</label>
-            <input type="datetime-local" id="starts_at" name="starts_at" value="{{ old('starts_at', $news->starts_at?->format('Y-m-d\TH:i')) }}"
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-        </div>
-        <div>
-            <label for="ends_at" class="block text-xs font-medium text-[#a3a3a3] mb-1.5">Hasta (opcional)</label>
-            <input type="datetime-local" id="ends_at" name="ends_at" value="{{ old('ends_at', $news->ends_at?->format('Y-m-d\TH:i')) }}"
-                   class="w-full rounded-md bg-[#0a0a0a] border border-[#404040] px-3 py-2 text-sm text-white focus:outline-none focus:border-[#E50914]">
-        </div>
-    </div>
-
-    <div class="pt-2">
-        <button type="submit" class="rounded-md bg-[#E50914] hover:bg-[#B0070F] px-4 py-2 text-sm font-semibold text-white">{{ $submit }}</button>
+    <div class="form-actions">
+        @if($method !== 'POST')
+            <a href="{{ route('panel.tv-news.index') }}" class="btn btn-ghost">Cancelar</a>
+        @endif
+        <button type="submit" class="btn btn-primary">{{ $submit }}</button>
     </div>
 </form>
+
+@push('scripts')
+<script>
+(function () {
+    // Vista previa de la imagen al escribir o pegar la URL.
+    var input = document.getElementById('image_url'), img = document.getElementById('image_url_preview');
+    if (!input || !img) return;
+    function show() {
+        var v = input.value.trim();
+        if (/^https?:\/\//i.test(v)) { img.src = v; } else { img.style.display = 'none'; img.removeAttribute('src'); }
+    }
+    img.addEventListener('load', function () { img.style.display = 'block'; });
+    img.addEventListener('error', function () { img.style.display = 'none'; });
+    input.addEventListener('input', show);
+    show();
+})();
+</script>
+@endpush

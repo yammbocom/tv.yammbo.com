@@ -7,6 +7,9 @@ use App\Models\Plan;
 use App\Models\PushLog;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\PanelStats;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
@@ -14,8 +17,15 @@ use Illuminate\View\View;
  */
 class DashboardController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View|RedirectResponse
     {
+        // ?fresh=1 salta la caché de 120 s de las estadísticas y vuelve a la portada limpia.
+        if ($request->boolean('fresh')) {
+            PanelStats::overview(true);
+
+            return redirect()->route('panel.dashboard');
+        }
+
         $stats = [
             'users' => User::count(),
             // Misma regla que la app: activa y sin caducar.
@@ -33,7 +43,7 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
-        $insights = \App\Support\PanelStats::overview();
+        $insights = PanelStats::overview();
 
         return view('admin.dashboard', compact('stats', 'recentUsers', 'recentSubscriptions', 'insights'));
     }

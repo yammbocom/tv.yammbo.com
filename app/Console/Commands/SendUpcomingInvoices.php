@@ -22,6 +22,15 @@ class SendUpcomingInvoices extends Command
 
     public function handle(): int
     {
+        // Apagado: en una fila de Stripe, ends_at solo tiene valor cuando el
+        // cliente CANCELÓ (el webhook copia cancel_at); mientras renueva es NULL.
+        // Esta consulta avisaba «se cobrará el X» justo a quien ya no se le
+        // cobra. Para avisar de renovaciones hay que leer current_period_end
+        // de Stripe (o activar sus correos de «próxima renovación»).
+        $this->info('Avisos de renovacion: desactivado (ver comentario en el comando)');
+
+        return self::SUCCESS;
+
         $dias = (int) $this->option('dias');
         $desde = Carbon::now()->startOfDay()->addDays($dias);
         $hasta = (clone $desde)->endOfDay();
@@ -44,7 +53,7 @@ class SendUpcomingInvoices extends Command
 
             // No repetir el aviso de este mismo periodo
             $marca = 'aviso_renov_' . $sub->id . '_' . Carbon::parse($sub->ends_at)->format('Ymd');
-            if (DB::table('cache')->where('key', $marca)->exists()) {
+            if (cache()->has($marca)) {
                 continue;
             }
 

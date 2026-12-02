@@ -175,6 +175,11 @@ class User extends AuthUser implements JWTSubject
         parent::boot();
 
         static::creating(function ($user) {
+            // Red de seguridad para el registro web (devdojo/auth, en vendor): correo mal
+            // escrito, desechable o de un dominio sin correo. Livewire lo pinta bajo el campo.
+            if ($msg = \App\Support\EmailDomain::problem($user->email)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['email' => $msg]);
+            }
             // El registro web (devdojo/auth) solo valida `required`: sin tope, un
             // nombre de mas de 191 caracteres reventaba el INSERT con un 500.
             if (is_string($user->name)) {

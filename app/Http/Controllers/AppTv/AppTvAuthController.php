@@ -63,7 +63,11 @@ class AppTvAuthController extends Controller
         $validator = Validator::make($request->all(), [
             'first_name' => 'required|string|max:120',
             'last_name' => 'nullable|string|max:120',
-            'email' => 'required|email|max:255|unique:users,email',
+            'email' => ['bail', 'required', 'string', 'email', 'max:255', 'unique:users,email', function ($attr, $value, $fail) {
+                if ($msg = \App\Support\EmailDomain::problem($value)) {
+                    $fail($msg);
+                }
+            }],
             'password' => 'required|string|min:6|max:255',
         ], [
             'first_name.required' => __('app-tv.auth.name_required'),

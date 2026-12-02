@@ -237,6 +237,8 @@ class TvLinkController extends Controller
             $err = 'El nombre es demasiado largo.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $err = 'El correo no es válido.';
+        } elseif ($domainErr = \App\Support\EmailDomain::problem($email)) {
+            $err = $domainErr;
         } elseif (mb_strlen($password) < 6) {
             $err = 'La contraseña debe tener al menos 6 caracteres.';
         }

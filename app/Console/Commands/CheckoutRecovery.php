@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Support\TvCheckout;
 use App\Support\YamboMail;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Stripe\StripeClient;
 
@@ -44,7 +43,7 @@ class CheckoutRecovery extends Command
                     $sends++;
                 }
             } catch (\Throwable $e) {
-                Log::error('checkout-recovery: fallo en un intento', ['attempt_id' => $a->id, 'error' => $e->getMessage()]);
+                CheckoutAttempt::log()->error('checkout-recovery: fallo en un intento', ['attempt_id' => $a->id, 'error' => $e->getMessage()]);
                 $this->line("#{$a->id}: error, se salta ({$e->getMessage()})");
             }
         }
@@ -66,6 +65,7 @@ class CheckoutRecovery extends Command
             $a->completed_at = now();
         }
         $a->save();
+        CheckoutAttempt::log()->info('checkout-recovery: intento cerrado', ['attempt_id' => $a->id, 'user_id' => $a->user_id, 'status' => $status, 'motivo' => $why]);
     }
 
     /** Procesa un intento. Devuelve true si envió (o enviaría, en dry-run) un correo. */
@@ -118,7 +118,7 @@ class CheckoutRecovery extends Command
                 $status = (new StripeClient(config('yammbo.stripe.secret_key')))
                     ->checkout->sessions->retrieve($a->stripe_session_id)->status;
             } catch (\Throwable $e) {
-                Log::warning('checkout-recovery: Stripe no responde', ['attempt_id' => $a->id, 'error' => $e->getMessage()]);
+                CheckoutAttempt::log()->warning('checkout-recovery: Stripe no responde', ['attempt_id' => $a->id, 'error' => $e->getMessage()]);
                 $this->line("#{$a->id} user {$a->user_id}: sin envío, Stripe no responde");
                 return false;
             }
@@ -150,11 +150,11 @@ class CheckoutRecovery extends Command
 
         if (! YamboMail::checkoutRecovery($user, $a, $step, $resume, $unsub)) {
             CheckoutAttempt::whereKey($a->id)->update($prev);
-            Log::warning('checkout-recovery: el envío falló', ['user_id' => $user->id, 'attempt_id' => $a->id, 'step' => $step]);
+            CheckoutAttempt::log()->warning('checkout-recovery: el envío falló', ['user_id' => $user->id, 'attempt_id' => $a->id, 'step' => $step]);
             $this->line("#{$a->id} user {$a->user_id}: el correo {$step} no se pudo enviar");
             return false;
         }
-        Log::info('checkout-recovery: correo enviado', ['user_id' => $user->id, 'attempt_id' => $a->id, 'step' => $step]);
+        CheckoutAttempt::log()->info('checkout-recovery: correo enviado', ['user_id' => $user->id, 'attempt_id' => $a->id, 'step' => $step]);
         $this->line("#{$a->id} user {$a->user_id}: correo {$step} enviado");
 
         return true;

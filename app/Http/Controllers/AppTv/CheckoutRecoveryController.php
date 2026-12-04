@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Support\TvCheckout;
 use App\Support\YamboMail;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 /**
  * Enlaces de los correos de checkout abandonado.
@@ -67,17 +66,19 @@ class CheckoutRecoveryController extends Controller
                     $stripe->checkout->sessions->expire($attempt->stripe_session_id);
                 }
             } catch (\Throwable $e) {
-                Log::warning('checkout.resume: no se pudo cerrar la sesión anterior', ['attempt_id' => $attempt->id, 'error' => $e->getMessage()]);
+                CheckoutAttempt::log()->warning('checkout.resume: no se pudo cerrar la sesión anterior', ['attempt_id' => $attempt->id, 'error' => $e->getMessage()]);
             }
         }
 
         try {
             $session = TvCheckout::start($user, $plan, $cycle, 'recovery', $opts);
         } catch (\Throwable $e) {
-            Log::error('checkout.resume: no se pudo crear la sesión', ['attempt_id' => $attempt->id, 'error' => $e->getMessage()]);
+            CheckoutAttempt::log()->error('checkout.resume: no se pudo crear la sesión', ['attempt_id' => $attempt->id, 'error' => $e->getMessage()]);
 
             return redirect(YamboMail::plansUrl($user));
         }
+
+        CheckoutAttempt::log()->info('checkout.resume: enlace del correo abierto', ['attempt_id' => $attempt->id, 'user_id' => $user->id, 'cupon' => ! empty($opts['coupon'])]);
 
         return redirect()->away($session->url);
     }

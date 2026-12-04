@@ -36,4 +36,13 @@ class CheckoutAttempt extends Model
         return static::where('user_id', $userId)->open()
             ->update(['status' => 'completed', 'completed_at' => now(), 'updated_at' => now()]);
     }
+
+    /**
+     * Log propio de la recuperación de checkouts (storage/logs/checkout-recovery-*.log):
+     * el canal por defecto solo guarda errores y aquí interesan también envíos y avisos.
+     */
+    public static function log(): \Psr\Log\LoggerInterface
+    {
+        return \Illuminate\Support\Facades\Log::build(['driver' => 'daily', 'path' => storage_path('logs/checkout-recovery.log'), 'days' => 90]);
+    }
 }

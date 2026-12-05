@@ -160,7 +160,7 @@
             @else
                 <div class="qr-box"><img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data={{ urlencode($manageUrl) }}" alt="QR"></div>
             @endif
-            <div class="modal-url">o entra a <strong>tv.yammbo.com/mi-suscripcion</strong></div>
+            <div class="modal-url">o entra a <strong>yammbo.tv/mi-suscripcion</strong></div>
             <button class="modal-close" onclick="closeManage()">Cerrar</button>
         </div>
     </div>

@@ -85,7 +85,7 @@ class AddonProxyController extends Controller
         try {
             $res = Http::withHeaders([
                 'Accept' => $request->header('Accept', '*/*'),
-                'User-Agent' => 'YammboTv/1.0 (+https://tv.yammbo.com)',
+                'User-Agent' => 'YammboTv/1.0 (+https://yammbo.tv)',
             ])->timeout(20)->get($url);
         } catch (\Throwable $e) {
             Log::warning('[aio-proxy] upstream falló: '.$e->getMessage(), ['path' => $path]);

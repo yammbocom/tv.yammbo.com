@@ -35,6 +35,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 | Illuminate\Http\Request::HEADER_X_FORWARDED_PROTO
         );
 
+        // Host canónico (yammbo.tv): www → apex siempre, antes de la sesión.
+        $middleware->prepend(\App\Http\Middleware\CanonicalHost::class);
+
         // SharePreviewForGuests responde a invitados con ?ver en /app/, así que
         // tiene que ejecutarse antes que Authenticate (que, por prioridad, Laravel
         // adelanta por delante del orden declarado en la ruta).
@@ -62,8 +65,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // Yammbo Tv: detect user locale from ?lang, cookie, Accept-Language
+        // LegacyHostRedirect va en `web` (tras la sesión) para no sacar de tv.yammbo.com
+        // a los usuarios logueados: tv.yammbo.com → yammbo.tv solo para invitados.
         $middleware->web(append: [
             \App\Http\Middleware\DetectLocale::class,
+            \App\Http\Middleware\LegacyHostRedirect::class,
         ]);
 
         $middleware->validateCsrfTokens(except: [

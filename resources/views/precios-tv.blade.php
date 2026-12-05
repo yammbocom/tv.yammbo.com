@@ -95,7 +95,7 @@
         <div class="err" style="border-color:var(--line-strong);background:var(--soft);color:var(--fg)">
             Ya tienes el plan <strong>{{ $current['plan'] }}</strong> activo{{ $current['ends'] ? ' hasta el '.$current['ends'] : '' }}.<br>
             No necesitas pagar de nuevo: vuelve a la app de tu TV o del movil y entrara sola.
-            @if($current['stripe'])<br>Para cambiar de plan o cancelarlo, entra en tv.yammbo.com/mi-suscripcion.@endif
+            @if($current['stripe'])<br>Para cambiar de plan o cancelarlo, entra en yammbo.tv/mi-suscripcion.@endif
         </div>
     @else
         <div class="who">Cuenta: <strong>{{ $user->email }}</strong></div>

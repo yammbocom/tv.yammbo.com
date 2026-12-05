@@ -464,7 +464,7 @@ class StremioAddonController extends Controller
         foreach ($catalogGenres as $genreId => $name) {
             $byName[mb_strtolower($name)] = $genreId;
         }
-        $transport = rawurlencode(rtrim((string) config('app.url'), '/') . '/manifest.json');
+        $transport = rawurlencode(url('/manifest.json'));
 
         $links = [];
         foreach ($genres as $name) {

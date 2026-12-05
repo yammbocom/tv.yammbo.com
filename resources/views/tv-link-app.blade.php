@@ -133,7 +133,7 @@
             <h1>Inicia sesion en tu TV</h1>
             <div class="subtitle">Escanea el codigo QR con tu telefono o ingresa el codigo manualmente desde un navegador.</div>
             <ol class="steps">
-                <li>Escanea el QR con la camara de tu telefono o entra a <strong>tv.yammbo.com/tv-link</strong></li>
+                <li>Escanea el QR con la camara de tu telefono o entra a <strong>yammbo.tv/tv-link</strong></li>
                 <li>Ingresa el codigo de 8 caracteres que aparece a la derecha</li>
                 <li>Inicia sesion con tu correo y contrasena de Yammbo Tv</li>
                 <li>Tu TV se vinculara automaticamente</li>
@@ -175,7 +175,7 @@
                     '<div class="code-display">' +
                         '<div class="code-label">Codigo</div>' +
                         '<div class="code-value">' + data.code + '</div>' +
-                        '<div class="url-line">o entra a <strong>tv.yammbo.com/tv-link</strong></div>' +
+                        '<div class="url-line">o entra a <strong>yammbo.tv/tv-link</strong></div>' +
                     '</div>' +
                     '<div class="status" id="poll-status"><span class="spinner"></span>Esperando vinculacion...</div>';
                 var img = document.getElementById('qr-img');

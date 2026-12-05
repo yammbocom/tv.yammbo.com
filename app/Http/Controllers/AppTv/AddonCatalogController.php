@@ -104,7 +104,7 @@ class AddonCatalogController extends Controller
         if ($missing !== []) {
             $responses = Http::pool(fn ($pool) => array_map(
                 fn ($entry) => $pool->as($entry['slug'])
-                    ->withHeaders(['User-Agent' => 'YammboTv/1.0 (+https://tv.yammbo.com)'])
+                    ->withHeaders(['User-Agent' => 'YammboTv/1.0 (+https://yammbo.tv)'])
                     ->timeout(12)
                     ->get($entry['url']),
                 $missing
@@ -168,7 +168,7 @@ class AddonCatalogController extends Controller
         if (! is_array($cached)) {
             try {
                 $res = Http::withHeaders([
-                    'User-Agent' => 'Mozilla/5.0 (compatible; YammboTv/1.0; +https://tv.yammbo.com)',
+                    'User-Agent' => 'Mozilla/5.0 (compatible; YammboTv/1.0; +https://yammbo.tv)',
                 ])->timeout(10)->get($entry['logo']);
 
                 if (! $res->successful() || strlen($res->body()) > self::LOGO_MAX_BYTES) {

@@ -41,7 +41,7 @@
   <p class="subtitle">{{ __('app-tv.compartir.subtitle') }}</p>
 
   <div class="link-box">
-    <input id="share-url" type="text" readonly value="https://tv.yammbo.com/app-tv/download">
+    <input id="share-url" type="text" readonly value="https://yammbo.tv/app-tv/download">
     <button class="copy-btn" id="copy-btn" onclick="copyLink()">{{ __('app-tv.compartir.copy') }}</button>
   </div>
 
@@ -64,14 +64,14 @@
 
   <p class="subtitle" style="margin:24px 0 8px;font-size:14px">{{ __('app-tv.compartir.qr_caption') }}</p>
   <div class="qr-card">
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data=https%3A%2F%2Ftv.yammbo.com%2Fapp-tv%2Fdownload" width="200" height="200" alt="QR Yammbo Tv">
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data=https%3A%2F%2Fyammbo.tv%2Fapp-tv%2Fdownload" width="200" height="200" alt="QR Yammbo Tv">
   </div>
 
   <a href="javascript:history.back()" class="back">{{ __('app-tv.compartir.back') }}</a>
 </div>
 
 <script>
-const SHARE_URL = 'https://tv.yammbo.com/app-tv/download';
+const SHARE_URL = 'https://yammbo.tv/app-tv/download';
 const SHARE_TEXT = @json(__('app-tv.compartir.share_text')) + SHARE_URL;
 const EMAIL_SUBJECT = @json(__('app-tv.compartir.email_subject'));
 

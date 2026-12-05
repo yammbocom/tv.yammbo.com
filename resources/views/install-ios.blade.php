@@ -172,8 +172,8 @@
   </div>
   <div class="notice" id="n-desktop" hidden>
     {!! $isEs
-      ? 'Esta guía es para <b>iPhone y iPad</b>. Ábrela en tu iPhone o iPad: <b>tv.yammbo.com/install/ios</b>.<br>¿Android, televisor o Windows? Están en <a href="/install">todas las apps</a>.'
-      : 'This guide is for <b>iPhone and iPad</b>. Open it on your iPhone or iPad: <b>tv.yammbo.com/install/ios</b>.<br>Android, TV or Windows? See <a href="/install">all the apps</a>.' !!}
+      ? 'Esta guía es para <b>iPhone y iPad</b>. Ábrela en tu iPhone o iPad: <b>yammbo.tv/install/ios</b>.<br>¿Android, televisor o Windows? Están en <a href="/install">todas las apps</a>.'
+      : 'This guide is for <b>iPhone and iPad</b>. Open it on your iPhone or iPad: <b>yammbo.tv/install/ios</b>.<br>Android, TV or Windows? See <a href="/install">all the apps</a>.' !!}
   </div>
   <div class="notice warn" id="n-inapp" hidden>
     {!! $isEs
@@ -218,7 +218,7 @@
           : 'Keep <b>Open as Web App</b> turned on (if shown) and tap <b>Add</b>. Done: Yammbo Tv is on your Home Screen.' !!}
           <div class="mock" aria-hidden="true">
             <div class="top"><span>{{ $isEs ? 'Cancelar' : 'Cancel' }}</span><b>{{ $isEs ? 'Añadir a inicio' : 'Add to Home Screen' }}</b><span class="add">{{ $isEs ? 'Añadir' : 'Add' }}</span></div>
-            <div class="app"><img src="{{ $appIcon }}" alt=""><div><span>Yammbo Tv</span><small>tv.yammbo.com</small></div></div>
+            <div class="app"><img src="{{ $appIcon }}" alt=""><div><span>Yammbo Tv</span><small>yammbo.tv</small></div></div>
             <div class="row"><span>{{ $isEs ? 'Abrir como app web' : 'Open as Web App' }}</span><span class="switch"></span></div>
           </div></li>
       </ol>

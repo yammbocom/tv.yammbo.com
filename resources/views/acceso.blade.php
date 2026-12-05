@@ -110,7 +110,7 @@
             @else
                 <div class="qr-box"><img src="https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data={{ urlencode($subscribeUrl) }}" alt="QR"></div>
             @endif
-            <div class="qr-cap">Escanea con tu telefono para suscribirte. Entraras directo a tu cuenta.<br>o entra a <strong>tv.yammbo.com/precios-tv</strong></div>
+            <div class="qr-cap">Escanea con tu telefono para suscribirte. Entraras directo a tu cuenta.<br>o entra a <strong>yammbo.tv/precios-tv</strong></div>
         </div>
     </div>
     <script>

@@ -252,7 +252,7 @@
         <div class="codebox">
           <div class="code-label">{{ $isEs ? 'Tu codigo de instalacion' : 'Your install code' }}</div>
           <div class="code-num">{{ $codeTv }}</div>
-          <div class="code-alt">{{ $isEs ? 'o escribe' : 'or type' }} <b>tv.yammbo.com/tv</b></div>
+          <div class="code-alt">{{ $isEs ? 'o escribe' : 'or type' }} <b>yammbo.tv/tv</b></div>
         </div>
         <p class="meta">Android TV 5.0+</p>
         <p class="other">{!! $isEs
@@ -325,16 +325,16 @@
           @if ($codeSetup)
             <div class="code-label">{{ $isEs ? 'Código para Downloader' : 'Downloader code' }}</div>
             <div class="code-num">{{ $codeSetup }}</div>
-            <div class="code-alt">{{ $isEs ? 'o escribe' : 'or type' }} <b>tv.yammbo.com/instalador</b></div>
+            <div class="code-alt">{{ $isEs ? 'o escribe' : 'or type' }} <b>yammbo.tv/instalador</b></div>
           @else
             <div class="code-label">{{ $isEs ? 'Escribe en Downloader' : 'Type in Downloader' }}</div>
-            <div class="code-num" style="font-size:clamp(20px,3.4vw,28px);letter-spacing:.02em">tv.yammbo.com/instalador</div>
+            <div class="code-num" style="font-size:clamp(20px,3.4vw,28px);letter-spacing:.02em">yammbo.tv/instalador</div>
           @endif
         </div>
         <ol class="steps">
           <li>{!! $isEs
-            ? 'Abre <b>Downloader</b> en la tele, escribe ' . ($codeSetup ? 'el código <b>' . $codeSetup . '</b>' : '<b>tv.yammbo.com/instalador</b>') . ' y pulsa <b>Instalar</b>.'
-            : 'Open <b>Downloader</b> on the TV, type ' . ($codeSetup ? 'the code <b>' . $codeSetup . '</b>' : '<b>tv.yammbo.com/instalador</b>') . ' and press <b>Install</b>.' !!}</li>
+            ? 'Abre <b>Downloader</b> en la tele, escribe ' . ($codeSetup ? 'el código <b>' . $codeSetup . '</b>' : '<b>yammbo.tv/instalador</b>') . ' y pulsa <b>Instalar</b>.'
+            : 'Open <b>Downloader</b> on the TV, type ' . ($codeSetup ? 'the code <b>' . $codeSetup . '</b>' : '<b>yammbo.tv/instalador</b>') . ' and press <b>Install</b>.' !!}</li>
           <li>{!! $isEs
             ? 'Abre <b>Yammbo Tv Instalador</b>. Te pedirá permiso para instalar e instalará <b>Yammbo Tv Configurador</b>.'
             : 'Open <b>Yammbo Tv Instalador</b>. It asks permission to install apps and installs <b>Yammbo Tv Configurador</b>.' !!}</li>
@@ -506,7 +506,7 @@
         <div class="code-num">{{ $codeVpn }}</div>
         @else
         <div class="code-label">{{ $isEs ? 'En tu TV, escribe en Downloader' : 'On your TV, type in Downloader' }}</div>
-        <div class="code-num" style="font-size:20px">tv.yammbo.com/vpn-tv</div>
+        <div class="code-num" style="font-size:20px">yammbo.tv/vpn-tv</div>
         @endif
       </div>
       <a class="btn ghost" href="{{ $vpn }}">{{ $isEs ? 'Descargar VPN para TV' : 'Download VPN for TV' }}</a>

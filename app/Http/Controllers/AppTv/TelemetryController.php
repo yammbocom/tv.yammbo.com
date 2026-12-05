@@ -117,7 +117,8 @@ class TelemetryController extends Controller
         // (misma regla que Pricing::countryFor): en ese caso no se pisa pais/ciudad.
         $fwd = strtolower(trim((string) request()->header('X-Forwarded-Host', '')));
         $appHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
-        $origin = ($fwd !== '' && $fwd !== $appHost) ? ['country' => null, 'city' => null] : DeviceGuard::origin();
+        $ownHosts = array_map('strtolower', array_merge((array) config('tv.own_hosts', []), [$appHost]));
+        $origin = ($fwd !== '' && ! in_array($fwd, $ownHosts, true)) ? ['country' => null, 'city' => null] : DeviceGuard::origin();
 
         $now = now();
         $vals = [

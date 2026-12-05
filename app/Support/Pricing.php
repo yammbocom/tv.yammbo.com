@@ -45,7 +45,8 @@ class Pricing
         // Por una fachada (proxy) el país que ve Cloudflare es el de la fachada, no el del cliente.
         $fwd = strtolower(trim((string) ($req?->header('X-Forwarded-Host') ?? '')));
         $appHost = strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST));
-        $viaFacade = $fwd !== '' && $fwd !== $appHost;
+        $ownHosts = array_map('strtolower', array_merge((array) config('tv.own_hosts', []), [$appHost]));
+        $viaFacade = $fwd !== '' && ! in_array($fwd, $ownHosts, true);
 
         if (! $viaFacade) {
             $cc = DeviceGuard::origin()['country'] ?? null;

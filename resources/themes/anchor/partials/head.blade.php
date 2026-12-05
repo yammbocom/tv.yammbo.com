@@ -49,7 +49,7 @@
 @php
     $yamboUrl  = url()->current();
     $yamboEs   = $yamboUrl.(request()->getQueryString() ? '?'.request()->getQueryString() : '');
-    $yamboBase = rtrim(config('app.url') ?: 'https://tv.yammbo.com', '/');
+    $yamboBase = rtrim(config('app.url') ?: 'https://yammbo.tv', '/');
     $yamboPath = '/'.ltrim(request()->path() === '/' ? '' : request()->path(), '/');
     $yamboCanonical = $yamboBase.($yamboPath === '/' ? '' : $yamboPath);
 @endphp

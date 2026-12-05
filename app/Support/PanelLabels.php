@@ -40,6 +40,29 @@ class PanelLabels
             'mobile' => ['Móvil', ''],
             'movil' => ['Móvil', ''],
             'web' => ['Web', ''],
+            'pwa_ios' => ['PWA iPhone', ''],
+            'pwa_android' => ['PWA Android', ''],
+        ],
+        // Tipo de contenido (tv_plays.kind / app_events.content_kind).
+        'kind' => [
+            'movie' => ['Película', ''],
+            'series' => ['Serie', 'accent'],
+            'live' => ['En vivo', 'ok'],
+            'podcast' => ['Podcast', ''],
+        ],
+        // Eventos de telemetria de las apps (app_events.type).
+        'event' => [
+            'app_open' => ['Abrió la app', ''],
+            'screen' => ['Pantalla', ''],
+            'play_start' => ['Empezó a ver', 'accent'],
+            'play_heartbeat' => ['Viendo', ''],
+            'play_end' => ['Dejó de ver', ''],
+            'search' => ['Búsqueda', ''],
+            'view_meta' => ['Vio la ficha', ''],
+            'ad_impression' => ['Anuncio visto', ''],
+            'ad_complete' => ['Anuncio completo', 'ok'],
+            'ad_skip' => ['Anuncio saltado', 'warn'],
+            'error' => ['Error', 'bad'],
         ],
     ];
 

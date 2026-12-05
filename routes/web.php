@@ -164,6 +164,7 @@ Route::get('/api/app-tv/whoami', function () use ($yamboSubscriptionFor) {
             'locale' => app()->getLocale(),
             'subscription_active' => (bool) $sub['active'],
             'plan' => $sub['plan'],
+            'email_verified' => (bool) $user->email_verified_at,
         ],
     ]);
 });
@@ -383,6 +384,7 @@ Route::prefix('panel')->middleware(['auth', EnsurePanelAdmin::class])->name('pan
     Route::post('/devices/{device}/revoke', [\App\Http\Controllers\Admin\DeviceController::class, 'revoke'])->whereNumber('device')->name('devices.revoke');
     Route::get('/revenue', [\App\Http\Controllers\Admin\RevenueController::class, 'index'])->name('revenue.index');
     Route::get('/health', [\App\Http\Controllers\Admin\HealthController::class, 'index'])->name('health.index');
+    Route::get('/audience', [\App\Http\Controllers\Admin\AudienceController::class, 'index'])->name('audience.index');
     Route::post('/subscriptions/{subscription}/cancel', [SubscriptionController::class, 'cancel'])->name('subscriptions.cancel');
 
     Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');

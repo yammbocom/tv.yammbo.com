@@ -162,8 +162,9 @@ class UserController extends Controller
         $devices = \App\Support\PanelStats::devicesOf($user->id);
         $topWatched = \App\Support\PanelStats::topOf($user->id);
         $limits = \App\Support\DeviceGuard::limitsOf($user);
+        $usage = AudienceController::usageOf($user->id);
 
-        return view('admin.users.edit', compact('user', 'roles', 'plans', 'sub', 'hasAccess', 'devices', 'topWatched', 'limits'));
+        return view('admin.users.edit', compact('user', 'roles', 'plans', 'sub', 'hasAccess', 'devices', 'topWatched', 'limits', 'usage'));
     }
 
     public function update(Request $request, User $user): RedirectResponse

@@ -37,6 +37,7 @@
         'bell' => 'M18 8a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M13.7 20a1.9 1.9 0 0 1-3.4 0',
         'news' => 'M4 5h16v11H8l-4 4V5ZM8 9h8M8 12h5',
         'ad' => 'M3 6h18v12H3V6ZM10 9.5v5l4.5-2.5L10 9.5Z',
+        'chart' => 'M5 20v-7M12 20V5M19 20v-10',
         'pulse' => 'M3 12h4l2.5-6 5 12 2.5-6h4',
         'more' => 'M5 12h.01M12 12h.01M19 12h.01',
     ];
@@ -48,6 +49,7 @@
             ['route' => 'panel.users.index', 'pattern' => 'panel.users.*', 'label' => 'Usuarios', 'icon' => 'users'],
             ['route' => 'panel.subscriptions.index', 'pattern' => 'panel.subscriptions.*', 'label' => 'Suscripciones', 'icon' => 'card'],
             ['route' => 'panel.devices.index', 'pattern' => 'panel.devices.*', 'label' => 'Aparatos', 'icon' => 'device'],
+            ['route' => 'panel.audience.index', 'pattern' => 'panel.audience.*', 'label' => 'Audiencia', 'icon' => 'chart'],
         ],
         'Dinero' => [
             ['route' => 'panel.revenue.index', 'pattern' => 'panel.revenue.*', 'label' => 'Ingresos', 'icon' => 'money'],

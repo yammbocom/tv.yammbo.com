@@ -204,4 +204,90 @@
             @endif
         </div>
     </div>
+
+    {{-- Uso: instalaciones, últimos eventos y títulos (telemetría de las apps) --}}
+    <section class="section">
+        <header><h2>Uso</h2><span class="lead">Lo que mandan las apps actualizadas</span></header>
+        <div class="stack">
+            <div class="card">
+                <header><h3>Instalaciones</h3></header>
+                @if($usage['installs']->isNotEmpty())
+                    <div class="table-wrap">
+                        <table class="table rows-sm">
+                            <thead><tr><th>Plataforma</th><th class="hide-sm">Modelo</th><th class="hide-sm">Sistema</th><th>App</th><th class="hide-sm">Desde</th><th class="hide-sm">Primera vez</th><th class="hide-sm">Última vez</th></tr></thead>
+                            <tbody>
+                                @foreach($usage['installs'] as $i)
+                                    @php
+                                        $model = trim($i->manufacturer.' '.$i->model) ?: ($i->browser ?: '—');
+                                        $osName = trim((['android' => 'Android', 'ios' => 'iOS', 'ipados' => 'iPadOS', 'windows' => 'Windows', 'macos' => 'macOS', 'linux' => 'Linux', 'other' => 'Otro'][(string) $i->os] ?? '').' '.$i->os_version) ?: '—';
+                                        $where = ($i->city ? $i->city.', ' : '').($i->country ? \App\Support\AudiencePlatform::flag($i->country).' '.\App\Support\PanelStats::countryName($i->country) : '—');
+                                        $first = \Carbon\Carbon::parse($i->first_seen_at)->timezone($tz)->format('d/m/Y H:i');
+                                        $last = \Carbon\Carbon::parse($i->last_seen_at)->timezone($tz)->format('d/m/Y H:i');
+                                    @endphp
+                                    <tr>
+                                        <td class="primary ink" title="{{ \App\Support\AudiencePlatform::label($i->vis) }}">{{ \App\Support\AudiencePlatform::short($i->vis) }}<span class="sub-sm">{{ $model }} · {{ $osName }} · {{ $where }} · visto {{ $last }}</span></td>
+                                        <td class="hide-sm">{{ $model }}</td>
+                                        <td class="hide-sm">{{ $osName }}</td>
+                                        <td class="nowrap">{{ $i->app_version ?: '—' }}@if($i->build) <span class="muted">({{ $i->build }})</span>@endif</td>
+                                        <td class="hide-sm">{{ $where }}</td>
+                                        <td class="nowrap hide-sm">{{ $first }}</td>
+                                        <td class="nowrap hide-sm">{{ $last }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <div class="body"><div class="empty tight"><h3>Sin instalaciones registradas</h3><p>Llegará cuando las apps actualizadas manden datos.</p></div></div>
+                @endif
+            </div>
+
+            <div class="grid g-main">
+                <div class="card">
+                    <header><h3>Últimos 20 eventos</h3></header>
+                    @if($usage['events']->isNotEmpty())
+                        <div class="table-wrap">
+                            <table class="table rows-sm">
+                                <thead><tr><th>Fecha</th><th class="hide-sm">Plataforma</th><th class="hide-sm">Evento</th><th class="hide-sm">Detalle</th></tr></thead>
+                                <tbody>
+                                    @foreach($usage['events'] as $e)
+                                        <tr>
+                                            <td class="primary nowrap">{{ \Carbon\Carbon::parse($e->created_at)->timezone($tz)->format('d/m/Y H:i') }}<span class="sub-sm">{!! \App\Support\PanelLabels::badge('event', $e->type) !!} {{ \App\Support\AudiencePlatform::short($e->vis) }}@if($e->detail) · {{ $e->detail }}@endif</span></td>
+                                            <td class="hide-sm" title="{{ \App\Support\AudiencePlatform::label($e->vis) }}">{!! \App\Support\PanelLabels::badge('platform', $e->vis) !!}</td>
+                                            <td class="hide-sm">{!! \App\Support\PanelLabels::badge('event', $e->type) !!}</td>
+                                            <td class="hide-sm">{{ $e->detail ?: '—' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="body"><div class="empty tight"><h3>Sin eventos</h3><p>Llegará cuando las apps actualizadas manden datos.</p></div></div>
+                    @endif
+                </div>
+
+                <div class="card">
+                    <header><h3>Top 10 títulos</h3></header>
+                    @if($usage['titles']->isNotEmpty())
+                        <div class="table-wrap">
+                            <table class="table rows-sm">
+                                <thead><tr><th>Título</th><th class="right">Horas</th><th class="right"><span class="hide-sm">Veces</span><span class="show-sm">Repr.</span></th></tr></thead>
+                                <tbody>
+                                    @foreach($usage['titles'] as $t)
+                                        <tr>
+                                            <td class="primary ink">{{ $t->title }} <span class="hide-sm">{!! \App\Support\PanelLabels::badge('kind', $t->kind) !!}</span><span class="sub-sm">{{ \App\Support\PanelLabels::text('kind', $t->kind) }}</span></td>
+                                            <td class="num right">{{ number_format($t->secs / 3600, 1, ',', '.') }}</td>
+                                            <td class="num right">{{ (int) $t->plays }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="body"><div class="empty tight"><h3>Sin reproducciones</h3><p>Todavía no ha visto nada.</p></div></div>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </section>
 @endsection

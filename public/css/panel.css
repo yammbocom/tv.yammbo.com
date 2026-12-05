@@ -339,3 +339,26 @@ dialog.p-dialog .form-actions { margin-top: 20px; justify-content: flex-end; }
 
 @media (hover: hover) { .card.lift { transition: transform .2s, box-shadow .2s; } .card.lift:hover { transform: translateY(-3px); box-shadow: var(--shadow-pop); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+/* ── Tablas compactas en móvil (.rows-sm) ──────────────────────────────
+   Variante de .table para listados largos de cifras (Audiencia): bajo 720 px
+   sigue siendo tabla, no tarjetas. Lo secundario se oculta (.hide-sm) y se
+   repite como línea muted bajo la celda principal (.sub-sm). .show-sm solo
+   aparece en móvil (cabeceras cortas). */
+.table th.right, .table th.num { text-align: right; }
+.hours rect { fill: var(--accent); }
+.sub-sm, .show-sm { display: none; }
+@media (max-width: 720px) {
+  .table.rows-sm th, .table.rows-sm td { padding: 10px 12px; font-size: 14px; }
+  .table.rows-sm th { font-size: 12px; padding-top: 12px; padding-bottom: 10px; }
+  .card > .table-wrap .table.rows-sm th:first-child, .card > .table-wrap .table.rows-sm td:first-child { padding-left: 16px; }
+  .card > .table-wrap .table.rows-sm th:last-child, .card > .table-wrap .table.rows-sm td:last-child { padding-right: 16px; }
+  .table.rows-sm td.num { white-space: nowrap; }
+  .hide-sm { display: none; }
+  .show-sm { display: inline; }
+  .sub-sm { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+  .bars.bar-wide .bar { grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr) auto; }
+}
+.empty.tight { padding: 24px 16px; }
+.empty.tight h3 { font-size: 1.15rem; }
+.bars.bar-wide .bar .num { min-width: 5.2rem; }

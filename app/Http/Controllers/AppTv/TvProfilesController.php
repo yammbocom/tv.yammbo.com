@@ -23,7 +23,7 @@ class TvProfilesController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $user = TvAudience::user((string) $request->query('t', ''));
+        $user = TvAudience::user((string) ($request->header('X-App-Token') ?: $request->query('t', '')));
         if (! $user) {
             return response()->json(['ok' => false, 'profiles' => []], 401);
         }
@@ -33,7 +33,7 @@ class TvProfilesController extends Controller
 
     public function save(Request $request): JsonResponse
     {
-        [$user, $expired] = AppTvToken::resolve((string) $request->input('t', ''));
+        [$user, $expired] = AppTvToken::resolve((string) ($request->header('X-App-Token') ?: $request->input('t', '')));
         if (! $user || $expired) {
             return response()->json(['ok' => false, 'error' => 'session'], 401);
         }
@@ -79,7 +79,7 @@ class TvProfilesController extends Controller
 
     public function delete(Request $request): JsonResponse
     {
-        [$user, $expired] = AppTvToken::resolve((string) $request->input('t', ''));
+        [$user, $expired] = AppTvToken::resolve((string) ($request->header('X-App-Token') ?: $request->input('t', '')));
         if (! $user || $expired) {
             return response()->json(['ok' => false, 'error' => 'session'], 401);
         }

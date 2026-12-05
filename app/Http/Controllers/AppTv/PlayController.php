@@ -39,7 +39,8 @@ class PlayController extends Controller
         $kind = in_array($in['kind'] ?? '', ['movie', 'series', 'live'], true) ? $in['kind'] : 'movie';
         $episode = mb_substr(trim(strip_tags((string) ($in['episode'] ?? ''))), 0, 120);
         $secs = max(0, min(4 * 3600, (int) ($in['secs'] ?? 0)));
-        $platform = $request->query('platform') === 'movil' ? 'movil' : 'tv';
+        $reported = $request->query('platform') ?: ($in['platform'] ?? null);
+        $platform = in_array($reported, ['movil', 'web'], true) ? $reported : 'tv';
         $now = now();
 
         DB::statement(

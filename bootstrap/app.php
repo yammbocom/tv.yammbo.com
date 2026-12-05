@@ -43,6 +43,14 @@ return Application::configure(basePath: dirname(__DIR__))
             prepend: \App\Http\Middleware\SharePreviewForGuests::class,
         );
 
+        // El dueño de telemetría/me/push-token sale del token o de la sesión: tiene que
+        // fijarse antes del throttle (que Laravel adelanta por prioridad) para que el
+        // límite cuente por cuenta y no por IP (varias TV detrás del mismo NAT).
+        $middleware->prependToPriorityList(
+            before: \Illuminate\Routing\Middleware\ThrottleRequests::class,
+            prepend: \App\Http\Middleware\ResolveAppTvAccount::class,
+        );
+
         // Respuestas de la app iguales para todos → cacheables en Cloudflare.
         $middleware->appendToGroup('api', \App\Http\Middleware\AppTvEdgeCache::class);
 

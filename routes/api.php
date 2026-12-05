@@ -60,6 +60,18 @@ Route::prefix('app-tv')->group(function () {
     Route::post('play', \App\Http\Controllers\AppTv\PlayController::class)->middleware('throttle:30,1');
 });
 
+// Cuenta y telemetría para las apps (nativas con X-App-Token / ?t=, SPA con sesión web).
+// El middleware fija el usuario antes del throttle, que así cuenta por cuenta y no por IP.
+Route::prefix('app-tv')
+    ->middleware(\App\Http\Middleware\ResolveAppTvAccount::class)
+    ->group(function () {
+        Route::post('telemetry', \App\Http\Controllers\AppTv\TelemetryController::class)->middleware('throttle:60,1,app-telemetry');
+        Route::get('me', [\App\Http\Controllers\AppTv\AppAccountController::class, 'me'])->middleware('throttle:60,1,app-me');
+        Route::post('verification/resend', [\App\Http\Controllers\AppTv\AppAccountController::class, 'resendVerification'])->middleware('throttle:3,10,app-resend');
+        Route::post('push-token', [\App\Http\Controllers\AppTv\AppAccountController::class, 'pushToken'])->middleware('throttle:30,1,app-push');
+        Route::post('push-token/delete', [\App\Http\Controllers\AppTv\AppAccountController::class, 'pushTokenDelete'])->middleware('throttle:30,1,app-push-delete');
+    });
+
 // Privadas: el dueño sale de la sesión web o del JWT, nunca del request.
 // StartSession es necesario porque el grupo `api` no arranca sesión y la SPA
 // de /app se identifica con la cookie (fetch con credentials: 'same-origin').

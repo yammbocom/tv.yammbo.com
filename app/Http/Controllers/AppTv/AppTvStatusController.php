@@ -39,6 +39,7 @@ class AppTvStatusController extends Controller
             return response()->json([
                 'active' => false,
                 'subscription_active' => false,
+                'email_verified' => false,
                 'error' => 'Usuario no encontrado',
             ], 200);
         }
@@ -61,6 +62,7 @@ class AppTvStatusController extends Controller
             return response()->json([
                 'active' => true,
                 'subscription_active' => true,
+                'email_verified' => (bool) $user->email_verified_at,
                 'plan' => $planName,
                 'status' => $subscription->status,
                 'trial_ends_at' => $subscription->trial_ends_at,
@@ -73,6 +75,7 @@ class AppTvStatusController extends Controller
             return response()->json([
                 'active' => true,
                 'subscription_active' => true,
+                'email_verified' => (bool) $user->email_verified_at,
                 'plan' => 'Prueba gratuita',
                 'status' => 'trialing',
                 'trial_ends_at' => $user->trial_ends_at,
@@ -83,6 +86,7 @@ class AppTvStatusController extends Controller
         return response()->json([
             'active' => false,
             'subscription_active' => false,
+            'email_verified' => (bool) $user->email_verified_at,
             'plan' => null,
             'status' => 'inactive',
             'trial_ends_at' => null,

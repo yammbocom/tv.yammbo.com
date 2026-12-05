@@ -21,7 +21,7 @@ class TvNewsController extends Controller
 
     public function __invoke(Request $request): JsonResponse
     {
-        $user = TvAudience::user((string) $request->query('t', ''));
+        $user = TvAudience::user((string) ($request->header('X-App-Token') ?: $request->query('t', '')));
         $segment = TvAudience::segment($user);
         $likes = self::likes((string) $request->query('likes', ''));
         if ($user && $likes) {

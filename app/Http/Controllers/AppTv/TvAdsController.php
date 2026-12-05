@@ -45,7 +45,7 @@ class TvAdsController extends Controller
             return response()->json($out);
         }
 
-        $segment = TvAudience::segment(TvAudience::user((string) $request->query('t', '')));
+        $segment = TvAudience::segment(TvAudience::user((string) ($request->header('X-App-Token') ?: $request->query('t', ''))));
         $ads = Cache::remember('tv_ads_v1_'.$segment, 120, fn () => TvAd::liveFor($segment)->get(['id', 'video_url', 'skip_after', 'link_text', 'weight'])->toArray());
         if (! $ads) {
             return response()->json($out);
@@ -82,13 +82,28 @@ class TvAdsController extends Controller
         if (! $col || $id <= 0) {
             return response()->json(['ok' => true]);
         }
-        // solo cuentas de la app, y cada una cuenta como mucho una vez por minuto y anuncio/evento:
-        // asi las cifras del panel no se pueden inflar desde fuera
-        $user = TvAudience::user((string) $request->input('t', ''));
-        if ($user && Cache::add("tv_ad_ev:{$user->id}:{$id}:{$ev}", 1, 60)) {
-            TvAd::whereKey($id)->where('active', true)->increment($col);
+        $user = TvAudience::user((string) ($request->header('X-App-Token') ?: $request->input('t', '')));
+        if ($user) {
+            self::count($user, $id, $ev);
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Suma el evento a los contadores del anuncio. Solo cuentas de la app, y cada
+     * una cuenta como mucho una vez por minuto y anuncio/evento: asi las cifras
+     * del panel no se pueden inflar desde fuera. $ev = impression|complete|skip.
+     * Lo usan tambien la telemetria (ad_impression|ad_complete|ad_skip).
+     */
+    public static function count(\App\Models\User $user, int $id, string $ev): void
+    {
+        $col = ['impression' => 'impressions', 'complete' => 'completions', 'skip' => 'skips'][$ev] ?? null;
+        if (! $col || $id <= 0) {
+            return;
+        }
+        if (Cache::add("tv_ad_ev:{$user->id}:{$id}:{$ev}", 1, 60)) {
+            TvAd::whereKey($id)->where('active', true)->increment($col);
+        }
     }
 }

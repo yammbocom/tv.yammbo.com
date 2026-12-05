@@ -119,8 +119,10 @@ class TvLinkController extends Controller
         try {
             $deviceId = (string) $request->input('device_id', '');
             $deviceName = (string) $request->input('device_name', '');
+            // El movil tambien vincula por QR: 'tv' salvo que la app diga 'movil'.
+            $platform = $request->input('platform') === 'movil' ? 'movil' : 'tv';
             if ($deviceId !== '') {
-                \App\Support\DeviceGuard::register($user, $deviceId, 'tv', $deviceName);
+                \App\Support\DeviceGuard::register($user, $deviceId, $platform, $deviceName);
             }
             $limits = \App\Support\DeviceGuard::limitsOf($user);
         } catch (\Throwable $e) { \Log::warning('device guard: '.$e->getMessage()); }

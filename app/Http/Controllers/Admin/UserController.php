@@ -192,6 +192,11 @@ class UserController extends Controller
             'email' => $validated['email'],
         ]);
 
+        // User::syncRoles keeps "admin" unless told otherwise: an explicit
+        // role change in the panel is the one place where it may go.
+        if ($role->name !== 'admin' && $user->hasRole('admin')) {
+            $user->removeRole('admin');
+        }
         $user->syncRoles([$role]);
         $user->clearUserCache();
 

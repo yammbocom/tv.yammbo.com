@@ -27,7 +27,36 @@ use Tymon\JWTAuth\Contracts\JWTSubject;
  */
 class User extends AuthUser implements JWTSubject
 {
-    use HasFactory, HasRoles, Notifiable, SoftDeletes;
+    use HasFactory, HasRoles, Notifiable, SoftDeletes {
+        HasRoles::syncRoles as protected spatieSyncRoles;
+    }
+
+    /**
+     * syncRoles never drops "admin" as a side effect. Plan changes, manual grants,
+     * promos, cancellations and Stripe webhooks all sync the user to the plan role;
+     * on an admin that wiped the role and locked everyone out of /panel (6-dic-2026).
+     * To take admin away on purpose, removeRole('admin') first (the panel does).
+     */
+    public function syncRoles(...$roles)
+    {
+        if ($this->exists && $this->hasRole('admin')) {
+            $keepsAdmin = collect($roles)->flatten()->contains(function ($r) {
+                if ($r instanceof \Spatie\Permission\Contracts\Role) {
+                    return $r->name === 'admin';
+                }
+                if (is_int($r) || ctype_digit((string) $r)) {
+                    return optional(\Spatie\Permission\Models\Role::find((int) $r))->name === 'admin';
+                }
+
+                return $r === 'admin';
+            });
+            if (! $keepsAdmin) {
+                return $this;
+            }
+        }
+
+        return $this->spatieSyncRoles(...$roles);
+    }
 
     public $guard_name = 'web';
 

@@ -1,10 +1,1 @@
-{
-    "source": "github",
-    "version_code": 49920,
-    "mandatory": false,
-    "build": 64,
-    "version_name": "4.99.20",
-    "url": "https://tv.yammbo.com/download/YamboTV-b64-20261126.apk",
-    "size": 38385075,
-    "notes": "Respaldo si GitHub no responde."
-}
+{"source": "github", "version_code": 49920, "mandatory": false, "build": 66, "version_name": "4.99.22", "url": "https://yammbo.tv/download/YamboTV-b66-20261205.apk", "size": 38388854, "notes": "La app ahora se conecta a yammbo.tv, nuestra nueva dirección, y si no responde usa una conexión de reserva.\nSi tu correo aún no está confirmado, la app te lo recuerda y puedes pedir que te reenviemos el enlace.\nYa no aparece el aviso de Play Protect de «app no segura» en aparatos con Android reciente.\nMejoras de estabilidad."}

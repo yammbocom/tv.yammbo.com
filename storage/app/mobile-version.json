@@ -1,10 +1,10 @@
 {
-  "build": 42,
-  "version_code": 60507,
-  "version_name": "build 42",
-  "url": "https://github.com/yammbocom/YammboTv-APK-Releases/releases/download/m42/YammboMobile.apk",
-  "size": 47029066,
-  "sha256": "e5665e825b6102e787f302287be8a8ba68d5546c16e58c1f69f4ffc2d4666aef",
-  "notes": "Nuevo diseno con la portada Ver ahora y textos en espanol. Ver ahora empieza la pelicula sola. TV en vivo con muchos mas canales gratuitos de todo el mundo.",
-  "mandatory": true
+    "build": 44,
+    "version_code": 60507,
+    "version_name": "build 44",
+    "url": "https://github.com/yammbocom/YammboTv-APK-Releases/releases/download/m44/YammboMobile.apk",
+    "size": 47033162,
+    "sha256": "8cd07520aefd61d4114f5091d251a7c301f10ad64be0a16949b4d137b748ef87",
+    "notes": "La app ahora se conecta a yammbo.tv, nuestra nueva dirección, y si no responde usa una conexión de reserva. Si tu correo aún no está confirmado, verás un aviso en el inicio para pedir que te reenviemos el enlace. Mejoras de estabilidad.",
+    "mandatory": true
 }

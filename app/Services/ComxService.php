@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use PDO;
 
 /**
@@ -85,9 +86,13 @@ class ComxService
         ],
     ];
 
+    /** Fallos de liveScores() en este proceso (ver searchIds: caché corta si TMDB falló). */
+    private int $liveFailures = 0;
+
     public function __construct(
         private TmdbService $tmdb,
         private ?string $dataDir = null,
+        private ?SearchIndex $index = null,
     ) {
         $this->dataDir = rtrim($dataDir ?? (string) config('comx.data_dir', '/home/tv/co-mx-work'), '/');
     }
@@ -234,9 +239,10 @@ class ComxService
     }
 
     /**
-     * Resultados de búsqueda: busca directamente en los títulos del repo (LIKE)
-     * y completa el póster con TMDB en paralelo. Así devuelve todos los títulos
-     * de CO-MX que cuadran, no solo los que TMDB devuelve en su búsqueda.
+     * Resultados de búsqueda: ids del repo que cuadran (índice propio, ver
+     * SearchIndex, o los títulos del repo si el índice aún no está) y completa el
+     * póster con TMDB en paralelo. Así devuelve todos los títulos de CO-MX que
+     * cuadran, no solo los que TMDB devuelve en su búsqueda.
      */
     public function searchMetas(string $type, string $query): array
     {
@@ -268,7 +274,166 @@ class ComxService
 
     /**
      * Ids (con su título) del repo que cuadran con la consulta, los mejores
-     * primero.
+     * primero. Con el índice listo: índice propio (otros idiomas, actores y
+     * faltas) + búsqueda en vivo de TMDB. Sin índice: títulos del repo + TMDB.
+     * Todo resultado es un id presente en el repo.
+     *
+     * @return array<string,string> id TMDB => título
+     */
+    private function searchIds(string $type, string $query): array
+    {
+        if ($this->index?->isReady()) {
+            $norm = SearchIndex::limitQuery(SearchIndex::norm($query));
+            if (mb_strlen($norm) < 2) {
+                return [];
+            }
+
+            // La versión cambia cuando yambo:search-index termina: la caché no sirve resultados del índice anterior.
+            $key = 'comx:search:v4:' . Cache::get('comx:search:index-version', 0) . ':' . $type . ':' . md5($norm);
+            $cached = Cache::get($key);
+            if (is_array($cached)) {
+                return $cached;
+            }
+
+            try {
+                $scores = $this->index->search($type, $query, 50);
+            } catch (\Throwable $e) {
+                // Índice bloqueado o dañado: la búsqueda sigue con el método de antes (y no se cachea).
+                Log::warning('comx search index failed: ' . $e->getMessage());
+
+                $repo = $this->searchRepoIds($type, $query);
+
+                return $this->mergeLive($type, $query, $this->repoScores($repo), $repo);
+            }
+
+            $failures = $this->tmdb->quickFailures() + $this->liveFailures;
+            $result = $this->mergeLive($type, $query, $scores, [], true);
+            // Si TMDB falló a mitad, lo propio vale igual pero solo 10 min: así la
+            // parte de TMDB (actores, otros idiomas) vuelve en cuanto responda.
+            $failed = $this->tmdb->quickFailures() + $this->liveFailures > $failures;
+            Cache::put($key, $result, $failed ? 600 : 6 * 3600);
+
+            return $result;
+        }
+
+        $repo = $this->searchRepoIds($type, $query);
+
+        return $this->mergeLive($type, $query, $this->repoScores($repo), $repo);
+    }
+
+    /**
+     * Puntuación para resultados del método viejo (ya vienen ordenados): por
+     * encima de lo que aporta TMDB en vivo, que solo completa.
+     *
+     * @param  array<string,string>  $ids
+     * @return array<string,float>
+     */
+    private function repoScores(array $ids): array
+    {
+        $scores = [];
+        $pos = 0;
+        foreach ($ids as $id => $title) {
+            $scores[(string) $id] = 3000.0 - $pos++ * 20;
+        }
+
+        return $scores;
+    }
+
+    /**
+     * Junta los resultados propios con lo que TMDB encuentra en vivo (títulos en
+     * otros idiomas, actores) y se queda con los 50 mejores.
+     *
+     * @param  array<int|string,float>  $scores  id => puntuación
+     * @param  array<string,string>  $titles  títulos ya conocidos (método viejo)
+     * @param  bool  $indexed  los nombres se pueden pedir al índice
+     * @return array<string,string> id TMDB => título
+     */
+    private function mergeLive(string $type, string $query, array $scores, array $titles = [], bool $indexed = false): array
+    {
+        $merged = [];
+        foreach ($scores as $id => $score) {
+            $merged[(string) $id] = (float) $score;
+        }
+        foreach ($this->liveScores($type, $query) as $id => $score) {
+            if (! isset($merged[$id]) || $merged[$id] < $score) {
+                $merged[$id] = $score;
+            }
+        }
+        arsort($merged);
+        $merged = array_slice($merged, 0, 50, true);
+
+        $out = [];
+        foreach (array_keys($merged) as $id) {
+            $id = (string) $id;
+            // El título solo se usa si TMDB no tiene ficha del id (searchMetas).
+            $out[$id] = ($titles[$id] ?? null)
+                ?? ($indexed ? $this->index->displayName($type, (int) $id) : null)
+                ?? $this->dbTitle($type, $id)
+                ?? '';
+        }
+
+        return $out;
+    }
+
+    /**
+     * Lo que TMDB encuentra en vivo para la consulta, filtrado a ids del repo:
+     * títulos (de cualquier idioma) y películas/series de las 2 personas más
+     * populares que casan (actores, directores).
+     *
+     * @return array<string,float> id => puntuación
+     */
+    private function liveScores(string $type, string $query): array
+    {
+        // Una letra suelta (o sin nada que comparar) no merece una llamada a TMDB.
+        if (mb_strlen(SearchIndex::norm($query)) < 2) {
+            return [];
+        }
+
+        try {
+            $media = $type === 'series' ? 'tv' : 'movie';
+            $scores = [];
+
+            $pos = 0;
+            $people = [];
+            foreach ($this->tmdb->searchMulti(SearchIndex::limitQuery(SearchIndex::norm($query))) as $item) {
+                $kind = $item['media_type'] ?? '';
+                if ($kind === $media && isset($item['id'])) {
+                    $scores[(string) $item['id']] = 1800.0 - $pos++ * 30;
+                } elseif ($kind === 'person' && isset($item['id']) && ($item['popularity'] ?? 0) > 1 && count($people) < 2) {
+                    $people[] = (int) $item['id'];
+                }
+            }
+
+            foreach ($people as $personId) {
+                foreach ($this->tmdb->personCredits($personId) as $credit) {
+                    if (($credit['media_type'] ?? '') !== $media) {
+                        continue;
+                    }
+                    $score = 1400.0 + min(400.0, 80 * log10(1 + (int) ($credit['vote_count'] ?? 0)));
+                    $id = (string) $credit['id'];
+                    if (! isset($scores[$id]) || $scores[$id] < $score) {
+                        $scores[$id] = $score;
+                    }
+                }
+            }
+
+            if ($scores === []) {
+                return [];
+            }
+
+            return array_intersect_key($scores, array_flip($this->existingIds($type, array_keys($scores))));
+        } catch (\Throwable $e) {
+            // TMDB caído o lento: la búsqueda sigue solo con lo propio.
+            Log::warning('comx live search failed: ' . $e->getMessage());
+            $this->liveFailures++;
+
+            return [];
+        }
+    }
+
+    /**
+     * Ids (con su título) de los títulos del repo que cuadran con la consulta.
+     * Método de antes del índice, que sigue siendo la reserva.
      *
      * Antes era un `LIKE '%consulta%'` literal: "spider man" no encontraba
      * "Spider-Man", "casa papel" no encontraba "La casa de papel" y "pelicula"
@@ -276,7 +441,7 @@ class ComxService
      * signos, y se ordena: título exacto, luego los que empiezan por la
      * consulta, luego el resto (el más corto antes).
      */
-    private function searchIds(string $type, string $query): array
+    private function searchRepoIds(string $type, string $query): array
     {
         $normQuery = self::normalizeTitle($query);
         // Sin letras latinas ni dígitos (cirílico, japonés…) no hay palabras que
@@ -293,6 +458,44 @@ class ComxService
         // callback PHP por fila (~110 ms): la misma consulta se sirve de caché.
         // v2: palabras en plural ("juegos de tronos") ya cuadran con el singular.
         return Cache::remember('comx:search:v3:' . $type . ':' . md5($normQuery), 3600, fn (): array => $this->scoreSearchIds($type, $normQuery));
+    }
+
+    /**
+     * Todos los títulos del repo por id, para construir el índice de búsqueda.
+     *
+     * @return array<string,list<string>> id TMDB => títulos (de todas las fuentes)
+     */
+    public function repoTitles(string $type): array
+    {
+        $out = [];
+        foreach (array_keys(self::SOURCES) as $source) {
+            $src = self::SOURCES[$source];
+            [$table, $col, $files] = $type === 'movie'
+                ? ['peliculas', 'id_tmdb', $src['movies']]
+                : ['series', $src['series_col'], $src['series']];
+
+            foreach ($files as $file) {
+                $path = $this->dbPath($file);
+                if (! is_file($path)) {
+                    continue;
+                }
+
+                $stmt = $this->open($path)->query("SELECT {$col} AS id_tmdb, titulo FROM {$table}");
+                foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                    $id = (string) $row['id_tmdb'];
+                    $title = trim((string) $row['titulo']);
+                    if (! preg_match('/^\d+$/', $id)) {
+                        continue;
+                    }
+                    $out[$id] ??= [];
+                    if ($title !== '' && ! in_array($title, $out[$id], true)) {
+                        $out[$id][] = $title;
+                    }
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** @return array<string,string> id TMDB => título */

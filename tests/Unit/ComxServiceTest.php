@@ -1,7 +1,11 @@
 <?php
 
 use App\Services\ComxService;
+use App\Services\SearchIndex;
 use App\Services\TmdbService;
+
+// La búsqueda usa la caché y el log (facades): necesita la app de Laravel arrancada.
+uses(Tests\TestCase::class);
 
 function comxFixtureDir(): string
 {
@@ -83,11 +87,12 @@ test('movie streams include the aggregator and the repo links', function () {
 
 test('search metas cross tmdb results with the repo', function () {
     $tmdb = $this->createMock(TmdbService::class);
-    $tmdb->method('search')->willReturn([
-        'results' => [
-            comxMeta(),
-            comxMeta(['id' => 999, 'title' => 'Not In Repo', 'poster_path' => '/n.jpg']),
-        ],
+    // searchMetas busca en el repo y pide las fichas por id (moviesByIds); 999 no está en el repo.
+    $tmdb->method('moviesByIds')->willReturn([
+        '603' => comxMeta(),
+    ]);
+    $tmdb->method('searchMulti')->willReturn([
+        ['media_type' => 'movie', 'id' => 999, 'title' => 'Not In Repo'],
     ]);
     $svc = new ComxService($tmdb, comxFixtureDir());
 
@@ -96,6 +101,26 @@ test('search metas cross tmdb results with the repo', function () {
     expect($metas)->toHaveCount(1);
     expect($metas[0]['id'])->toBe('comx:603');
     expect($metas[0]['poster'])->toBe('https://image.tmdb.org/t/p/w500/m.jpg');
+});
+
+test('search metas use the index and live tmdb results, only with repo ids', function () {
+    $index = new SearchIndex(sys_get_temp_dir().'/comx_idx_'.bin2hex(random_bytes(6)).'.sqlite');
+    $index->upsertItem('movie', 603, [['Matrix', 1.0], ['El Matrix', 0.9]], [[6384, 'Keanu Reeves', 50.0, 0]], 24000, 80.0, 1999);
+    $index->upsertItem('movie', 550, [['Fight Club', 1.0], ['El club de la pelea', 0.95]], [], 28000, 70.0, 1999);
+    $index->rebuildVocab();
+
+    $tmdb = $this->createMock(TmdbService::class);
+    // "club de la pelea" lo encuentra el índice; TMDB aporta Matrix (603, en el repo) y 999 (no está).
+    $tmdb->method('searchMulti')->willReturn([
+        ['media_type' => 'movie', 'id' => 999, 'title' => 'Not In Repo'],
+        ['media_type' => 'movie', 'id' => 603, 'title' => 'Matrix'],
+    ]);
+    $svc = new ComxService($tmdb, comxFixtureDir(), $index);
+
+    $metas = $svc->searchMetas('movie', 'club de la pelea');
+
+    expect(array_column($metas, 'id'))->toBe(['comx:550', 'comx:603'])
+        ->and($metas[0]['name'])->toBe('Fight Club');
 });
 
 test('all metas list every repo id, newest first', function () {

@@ -67,3 +67,6 @@ resources/plugins/*
 # DB-IP City Lite (copied monthly by update-music-geoip.sh)
 /storage/app/geoip.mmdb
 /storage/app/geoip.mmdb.new
+
+# Índice de búsqueda del addon CO-MX (yambo:search-index; se reconstruye desde TMDB)
+/storage/app/search

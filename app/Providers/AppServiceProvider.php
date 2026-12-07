@@ -34,7 +34,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Sin binding, el contenedor pasa null al parámetro opcional ?SearchIndex de
+        // ComxService y la búsqueda nunca usaría el índice.
+        $this->app->singleton(\App\Services\SearchIndex::class);
     }
 
     /**

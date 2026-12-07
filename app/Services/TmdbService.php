@@ -11,6 +11,8 @@ class TmdbService
     private const IMG = 'https://image.tmdb.org/t/p';
     private const TTL = 3600;
 
+    private int $quickFailures = 0;
+
     public function popularMovies(int $page = 1, string $language = 'en-US'): ?array
     {
         return $this->cached("tmdb:popular:movie:{$page}:{$language}", fn () => $this->get('/movie/popular', [
@@ -63,6 +65,57 @@ class TmdbService
             'query' => $query,
             'language' => $language,
         ]));
+    }
+
+    /**
+     * Búsqueda mixta (películas, series y personas) para la búsqueda del addon:
+     * TMDB entiende títulos en otros idiomas y nombres de actores que el repo no
+     * tiene. Timeout corto (el usuario espera) y caché de un día; un fallo
+     * devuelve [] sin cachearlo, para reintentar en la próxima búsqueda.
+     */
+    public function searchMulti(string $query): array
+    {
+        $key = 'tmdb:multi:' . md5(SearchIndex::norm($query));
+        $cached = Cache::get($key);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $data = $this->getQuick('/search/multi', ['query' => $query, 'language' => 'es-MX']);
+        if ($data === null) {
+            return [];
+        }
+        $results = array_values(array_filter($data['results'] ?? [], 'is_array'));
+        Cache::put($key, $results, 86400);
+
+        return $results;
+    }
+
+    /**
+     * Títulos en los que sale una persona (reparto y dirección), solo con lo que
+     * usa la búsqueda: media_type, id y vote_count.
+     */
+    public function personCredits(int $personId): array
+    {
+        $key = "tmdb:person-credits:{$personId}";
+        $cached = Cache::get($key);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $data = $this->getQuick("/person/{$personId}/combined_credits", ['language' => 'es-MX']);
+        if ($data === null) {
+            return [];
+        }
+        $out = [];
+        foreach ([...($data['cast'] ?? []), ...array_filter($data['crew'] ?? [], fn ($c) => ($c['job'] ?? '') === 'Director')] as $c) {
+            if (isset($c['id'], $c['media_type'])) {
+                $out[] = ['media_type' => $c['media_type'], 'id' => (int) $c['id'], 'vote_count' => (int) ($c['vote_count'] ?? 0)];
+            }
+        }
+        Cache::put($key, $out, 86400);
+
+        return $out;
     }
 
     public function findByImdb(string $imdbId): ?array
@@ -191,6 +244,49 @@ class TmdbService
 
         $res = Http::timeout(10)->get(self::BASE . $path, $params);
         return $res->successful() ? $res->json() : null;
+    }
+
+    /** Como get() pero con timeout de 5 s y sin lanzar si TMDB no responde (búsqueda interactiva). */
+    private function getQuick(string $path, array $params): ?array
+    {
+        // TMDB caído: durante 1 min ni se intenta. Si no, cada búsqueda nueva
+        // esperaría los 5 s del timeout antes de responder con lo propio.
+        if (Cache::has('tmdb:quick-down')) {
+            $this->quickFailures++;
+
+            return null;
+        }
+
+        $params['api_key'] = config('services.tmdb.key');
+
+        try {
+            $res = Http::timeout(5)->get(self::BASE . $path, $params);
+        } catch (\Throwable) {
+            // El mensaje de la excepción lleva la URL con la clave: no se propaga.
+            $this->quickFailures++;
+            Cache::put('tmdb:quick-down', true, 60);
+
+            return null;
+        }
+        if (! $res->successful()) {
+            $this->quickFailures++;
+            if ($res->status() === 429 || $res->serverError()) {
+                Cache::put('tmdb:quick-down', true, 60);
+            }
+
+            return null;
+        }
+
+        return $res->json();
+    }
+
+    /**
+     * Cuántas llamadas de getQuick() han fallado en este proceso: la búsqueda lo
+     * mira antes y después para no cachear 6 h un resultado sin la parte de TMDB.
+     */
+    public function quickFailures(): int
+    {
+        return $this->quickFailures;
     }
 
     private function cached(string $key, \Closure $fn): ?array

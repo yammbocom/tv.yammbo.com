@@ -107,8 +107,9 @@ class AccessCheckController extends Controller
                 $newToken = null;
             }
 
-            return response()->json([
-                'token'                 => $newToken,
+            // Without a renewal the "token" key is left out: a JSON null was read as the text
+            // "null" by the m44 test build (optString) and stored as the session token.
+            return response()->json(($newToken ? ['token' => $newToken] : []) + [
                 'payment_failed'        => ! empty($payFail),
                 'payment_failed_amount' => $payFail['importe'] ?? null,
                 'active'      => $active && $deviceOk,

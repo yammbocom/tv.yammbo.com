@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Correos de Yambo TV con una plantilla comun (resources/views/emails/layout).
+ * Correos de Yammbo Tv con una plantilla comun (resources/views/emails/layout).
  *
  * Todos comparten cabecera, tipografia, boton y pie; cada tipo solo aporta
  * titulo, texto, accion y (opcional) una tabla de datos.
@@ -33,7 +33,7 @@ class YamboMail
         try {
             $html = view('emails.layout', $data + ['subject' => $subject])->render();
             Mail::html($html, function ($m) use ($to, $subject, $data) {
-                $m->to($to)->subject($subject);
+                $m->from(config('mail.from.address'), 'Yammbo Tv')->to($to)->subject($subject);
                 // Solo los correos de recordatorio llevan baja: cabecera para el botón del cliente de correo.
                 if (! empty($data['unsubscribeUrl'])) {
                     $m->getSymfonyMessage()->getHeaders()->addTextHeader('List-Unsubscribe', '<' . $data['unsubscribeUrl'] . '>');
@@ -83,11 +83,11 @@ class YamboMail
 
     public static function verifyEmail(User $user, string $url): bool
     {
-        return self::send($user->email, 'Confirma tu correo - Yambo TV', [
+        return self::send($user->email, 'Confirma tu correo - Yammbo Tv', [
             'accent'     => self::RED,
             'title'      => 'Confirma tu correo',
             'body'       => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
-                          . '<p style="margin:0;">Solo falta un paso para empezar a ver Yambo TV. '
+                          . '<p style="margin:0;">Solo falta un paso para empezar a ver Yammbo Tv. '
                           . 'Confirma que este correo es tuyo y podras iniciar sesion en tu televisor.</p>',
             'actionText' => 'Confirmar mi correo',
             'actionUrl'  => $url,
@@ -97,9 +97,9 @@ class YamboMail
 
     public static function welcome(User $user): bool
     {
-        return self::send($user->email, 'Bienvenido a Yambo TV', [
+        return self::send($user->email, 'Bienvenido a Yammbo Tv', [
             'accent'     => self::RED,
-            'title'      => 'Bienvenido a Yambo TV',
+            'title'      => 'Bienvenido a Yammbo Tv',
             'body'       => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
                           . '<p style="margin:0;">Tu cuenta ya esta lista. Abre la app en tu televisor y '
                           . 'vincula la sesion escaneando el codigo QR: no hace falta escribir contrasenas con el mando.</p>',
@@ -110,7 +110,7 @@ class YamboMail
 
     public static function resetPassword(User $user, string $url): bool
     {
-        return self::send($user->email, 'Restablece tu contrasena - Yambo TV', [
+        return self::send($user->email, 'Restablece tu contrasena - Yammbo Tv', [
             'accent'     => self::RED,
             'title'      => 'Restablece tu contrasena',
             'body'       => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
@@ -126,7 +126,7 @@ class YamboMail
 
     public static function paymentFailed(User $user, array $rows = []): bool
     {
-        return self::send($user->email, 'No pudimos cobrar tu suscripcion - Yambo TV', [
+        return self::send($user->email, 'No pudimos cobrar tu suscripcion - Yammbo Tv', [
             'accent'     => self::RED,
             'title'      => 'Hubo un problema con tu pago',
             'body'       => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
@@ -142,11 +142,11 @@ class YamboMail
 
     public static function subscriptionExpired(User $user, array $rows = []): bool
     {
-        return self::send($user->email, 'Tu suscripcion ha vencido - Yambo TV', [
+        return self::send($user->email, 'Tu suscripcion ha vencido - Yammbo Tv', [
             'accent'     => self::RED,
             'title'      => 'Tu suscripcion ha vencido',
             'body'       => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
-                          . '<p style="margin:0;">Tu acceso a Yambo TV esta pausado. Renueva cuando quieras '
+                          . '<p style="margin:0;">Tu acceso a Yammbo Tv esta pausado. Renueva cuando quieras '
                           . 'y sigue viendo peliculas, series, anime y TV en vivo desde donde lo dejaste.</p>',
             'actionText' => 'Renovar suscripcion',
             'actionUrl'  => self::plansUrl($user),
@@ -156,7 +156,7 @@ class YamboMail
 
     public static function upcomingInvoice(User $user, array $rows = []): bool
     {
-        return self::send($user->email, 'Tu proxima factura de Yambo TV', [
+        return self::send($user->email, 'Tu proxima factura de Yammbo Tv', [
             'accent'     => self::RED,
             'title'      => 'Tu proxima renovacion',
             'body'       => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'
@@ -171,7 +171,7 @@ class YamboMail
 
     public static function receipt(User $user, array $rows = []): bool
     {
-        return self::send($user->email, 'Pago recibido - Yambo TV', [
+        return self::send($user->email, 'Pago recibido - Yammbo Tv', [
             'accent'     => self::RED,
             'title'      => 'Pago recibido',
             'body'       => '<p style="margin:0 0 10px 0;">' . self::hello($user) . '</p>'

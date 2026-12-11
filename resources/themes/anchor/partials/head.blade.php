@@ -15,6 +15,10 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="url" content="{{ url('/') }}">
 
+{{-- Ad network ownership verification (HilltopAds, ExoClick) --}}
+<meta name="89105ab580de82bb57926d8ea133f4dfa7f7e062" content="89105ab580de82bb57926d8ea133f4dfa7f7e062" />
+<meta name="6a97888e-site-verification" content="5489e757ec20b14f2d6e1b08a3f10b9a">
+
 <x-favicon></x-favicon>
 
 {{-- Social Share Open Graph Meta Tags --}}

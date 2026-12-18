@@ -36,6 +36,9 @@
             ->first();
     }
     $activePlanId = $activeSub?->plan_id;
+    // Suscripcion de pago o manual vigente (la promo de registro no cuenta): en vez
+    // de los formularios de pago se muestra un aviso con enlace a /mi-suscripcion.
+    $paidSub = $authUser ? \App\Support\TvCheckout::paidSubscription($authUser) : null;
 @endphp
 
 <section id="pricing">
@@ -132,6 +135,11 @@
                     @if($isCurrent)
                         <div class="block text-center px-6 py-3 rounded-lg bg-[color:var(--color-paper-3)] border border-rule text-[color:var(--color-ink)] font-bold">
                             {{ __('landing.pricing.cta_current') }}
+                        </div>
+                    @elseif($paidSub)
+                        <div class="block text-center px-6 py-3 rounded-lg bg-[color:var(--color-paper-3)] border border-rule text-[color:var(--color-ink)]">
+                            <p class="font-bold">{{ __('landing.pricing.already_subscribed', ['plan' => $paidSub['plan']]) }}@if($paidSub['ends']) {{ __('landing.pricing.already_until', ['date' => $paidSub['ends']]) }}@endif</p>
+                            <a href="{{ url('/mi-suscripcion') }}" class="mt-1 inline-block text-sm font-semibold text-accent underline">{{ __('landing.pricing.view_subscription') }}</a>
                         </div>
                     @elseif($authUser)
                         <form method="POST" action="{{ url('/pricing/checkout') }}">

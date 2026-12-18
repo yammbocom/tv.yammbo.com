@@ -67,7 +67,12 @@ class StripeWebhook extends Controller
 
         if ($event->type == 'checkout.session.completed'
             || $event->type == 'checkout.session.async_payment_succeeded') {
-            $this->fulfill_checkout($event->data->object->id, $event);
+            // 'busy' = otra vía (otra entrega o la vuelta del navegador) tiene el
+            // cerrojo. Si esa vía falla después, nadie más lo reintentaría: se
+            // contesta 409 para que Stripe reintente (caerá en la rama "ya activada").
+            if ($this->fulfill_checkout($event->data->object->id, $event) === 'busy') {
+                return response('', 409);
+            }
         }
 
         // Alguien tocó algo en su portal de cliente: cambio de plan o cancelación.
@@ -198,7 +203,38 @@ class StripeWebhook extends Controller
         return response('', 200);
     }
 
-    public function fulfill_checkout($session_id, $event): void
+    /**
+     * Vuelta del navegador desde Stripe (/precios-tv/listo?session_id=...). Solo
+     * actúa sobre sesiones completadas y recientes; si ya está activada no toca
+     * nada (ni cerrojo ni recibo). Si no, activa con el mismo camino que el webhook.
+     */
+    public function confirm_from_browser(string $session_id): string
+    {
+        Stripe::setApiKey(config('yammbo.stripe.secret_key'));
+        try {
+            $session = Session::retrieve($session_id);
+        } catch (\Stripe\Exception\InvalidRequestException) {
+            self::log()->info('vuelta con sesión desconocida', ['session' => substr($session_id, 0, 24)]);
+
+            return 'invalid';
+        }
+        // Una sesión abierta no está pagada aunque diga no_payment_required, y un
+        // enlace viejo no debe reactivar ni reenviar nada.
+        if ($session->status !== 'complete' || empty($session->subscription) || $session->created < now()->subDays(2)->timestamp) {
+            return 'invalid';
+        }
+        if ($session->payment_status === 'unpaid') {
+            return 'unpaid';
+        }
+        $subId = is_object($session->subscription) ? $session->subscription->id : (string) $session->subscription;
+        if (Subscription::where('vendor_slug', 'stripe')->where('vendor_subscription_id', $subId)->exists()) {
+            return 'active';
+        }
+
+        return $this->fulfill_checkout($session_id);
+    }
+
+    public function fulfill_checkout($session_id, $event = null): string
     {
         Stripe::setApiKey(config('yammbo.stripe.secret_key'));
 
@@ -210,18 +246,29 @@ class StripeWebhook extends Controller
         // La red de verdad es el UNIQUE (vendor_slug, vendor_subscription_id).
         $cacheKey = 'stripe_checkout_session_'.$session_id;
         if (! Cache::add($cacheKey, true, now()->addMinutes(10))) {
-            return;
+            return 'busy';
         }
 
         try {
-            $checkout_session = Session::retrieve($session_id);
+            try {
+                $checkout_session = Session::retrieve($session_id);
+            } catch (\Stripe\Exception\InvalidRequestException $e) {
+                if ($event !== null) {
+                    throw $e;
+                }
+                // Vuelta del navegador con una sesión inexistente o ajena: no es un fallo.
+                Cache::forget($cacheKey);
+                self::log()->info('vuelta con sesión desconocida', ['session' => substr($session_id, 0, 24)]);
+
+                return 'invalid';
+            }
 
             if ($checkout_session->payment_status == 'unpaid') {
                 // Pago asíncrono aún sin cobrar: se suelta el cerrojo para que
                 // checkout.session.async_payment_succeeded la active al llegar.
                 Cache::forget($cacheKey);
 
-                return;
+                return 'unpaid';
             }
 
             $existing = Subscription::where('vendor_subscription_id', $checkout_session->subscription)->first();
@@ -237,8 +284,10 @@ class StripeWebhook extends Controller
                 if ($existing->user) {
                     self::sendFirstReceipt($existing->user, $checkout_session->subscription, Plan::find($existing->plan_id), $existing->cycle);
                 }
+                // Con la fila creada el UNIQUE basta: el cerrojo solo dura lo que dura el alta.
+                Cache::forget($cacheKey);
 
-                return;
+                return 'active';
             }
 
             $billable_id = $checkout_session->metadata->billable_id ?? null;
@@ -253,11 +302,11 @@ class StripeWebhook extends Controller
             if (! $user || ! $plan) {
                 // Cobrado pero sin a quién activar: reintentar no lo arregla.
                 self::log()->error('pago sin usuario o plan', [
-                    'evento' => $event->id, 'session' => $session_id,
+                    'evento' => $event?->id ?? 'vuelta-navegador', 'session' => $session_id,
                     'billable_id' => $billable_id, 'plan_id' => $plan_id,
                 ]);
 
-                return;
+                return 'orphan';
             }
 
             try {
@@ -278,22 +327,30 @@ class StripeWebhook extends Controller
                 Cache::forget($cacheKey);
                 self::sendFirstReceipt($user, $checkout_session->subscription, $plan, $billing_cycle);
 
-                return;
+                return 'active';
             }
 
             $user->syncRoles([]);
             $user->assignRole($plan->role->name);
             $user->clearUserCache();
             self::markAttemptsCompleted((int) $user->id);
-            self::log()->info('activada', ['evento' => $event->id, 'user' => $user->id, 'plan' => $plan->id, 'ciclo' => $billing_cycle]);
+            self::log()->info('activada', ['evento' => $event?->id ?? 'vuelta-navegador', 'user' => $user->id, 'plan' => $plan->id, 'ciclo' => $billing_cycle]);
+            Cache::forget($cacheKey);
         } catch (\Throwable $e) {
             Cache::forget($cacheKey);
-            self::log()->error('fallo al activar', ['evento' => $event->id, 'session' => $session_id, 'error' => $e->getMessage()]);
+            if ($event === null) {
+                // Vuelta del navegador: el webhook sigue activándola; no es un pago perdido.
+                self::log()->warning('vuelta: no se pudo confirmar', ['session' => substr($session_id, 0, 24), 'error' => $e->getMessage()]);
+            } else {
+                self::log()->error('fallo al activar', ['evento' => $event->id, 'session' => $session_id, 'error' => $e->getMessage()]);
+            }
             throw $e;
         }
 
         // Recibo de la primera compra, ya con el acceso activado.
         self::sendFirstReceipt($user, $checkout_session->subscription, $plan, $billing_cycle);
+
+        return 'active';
     }
 
     /** Nivel de precio con el que se pagó (metadata.tier de la sesión), o null si no viene. */

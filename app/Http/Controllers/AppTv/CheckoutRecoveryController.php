@@ -41,7 +41,7 @@ class CheckoutRecoveryController extends Controller
             'country' => $attempt->country,
             'attempt' => $attempt,
             'metadata_cycle' => $cycle === 'year' ? 'yearly' : 'monthly',
-            'success_url' => url('/precios-tv/listo'),
+            'success_url' => url('/precios-tv/listo?session_id={CHECKOUT_SESSION_ID}'),
             'cancel_url' => YamboMail::plansUrl($user),
         ];
 

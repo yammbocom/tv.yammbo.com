@@ -330,7 +330,7 @@ Route::post('/pricing/checkout', function (\Illuminate\Http\Request $request) {
     // El precio lo elige el servidor según el país (ver TvCheckout::start).
     $session = \App\Support\TvCheckout::start($user, $plan, $validated['billing_cycle'], 'web', [
         'metadata_cycle' => $validated['billing_cycle'],
-        'success_url' => url('/precios-tv/listo?src=web'),
+        'success_url' => url('/precios-tv/listo?src=web&session_id={CHECKOUT_SESSION_ID}'),
         'cancel_url' => url('/pricing'),
     ]);
 

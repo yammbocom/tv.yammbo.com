@@ -36,8 +36,17 @@
 <body>
     <div class="box">
         <div class="check">&#10003;</div>
-        <h1>Suscripción activada</h1>
-        <p>Gracias. Tu pago se completó correctamente.</p>
+        @php($status = $status ?? null)
+        @if($status === 'unpaid')
+            <h1>Pago en proceso</h1>
+            <p>Tu banco todavía está confirmando el pago. Activaremos tu suscripción en cuanto llegue; no hace falta pagar otra vez.</p>
+        @elseif(in_array($status, ['orphan', 'error', 'invalid', 'busy'], true))
+            <h1>Estamos confirmando tu pago</h1>
+            <p>Si en unos minutos no ves tu suscripción activa, escríbenos a support@yammbo.com y lo resolvemos.</p>
+        @else
+            <h1>Suscripción activada</h1>
+            <p>Gracias. Tu pago se completó correctamente.</p>
+        @endif
         @if(($src ?? '') === 'web')
             {{-- Pago hecho desde la web: puede volver a la app web ya como Premium,
                  o instalar las apps. --}}

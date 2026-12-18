@@ -8,6 +8,7 @@ use App\Support\Pricing;
 use App\Support\TvCheckout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Flujo de suscripcion iniciado desde la app de TV (QR del paywall).
@@ -80,7 +81,7 @@ class TvCheckoutController extends Controller
         // El precio lo elige el servidor según el país (ver TvCheckout::start).
         $session = TvCheckout::start($user, $plan, $cycle, 'tv', [
             'metadata_cycle' => $cycle,
-            'success_url' => $proxyBase . '/precios-tv/listo',
+            'success_url' => $proxyBase . '/precios-tv/listo?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => $proxyBase . '/precios-tv' . ($t !== '' ? ('?t=' . urlencode($t)) : ''),
         ]);
 
@@ -89,7 +90,27 @@ class TvCheckoutController extends Controller
 
     public function done(Request $request)
     {
+        // Stripe devuelve aquí con ?session_id: se confirma el pago en el servidor
+        // y se activa Premium si el webhook aún no lo hizo (mismo cerrojo que él).
+        $status = null;
+        $sid = (string) $request->query('session_id', '');
+        if (preg_match('/^cs_(live|test)_[A-Za-z0-9]{10,200}$/', $sid)) {
+            // Tope global: cada visita con id llama a la API de Stripe.
+            $status = RateLimiter::attempt('precios-tv-listo-confirm', 60, function () use ($sid) {
+                try {
+                    return app(\App\Http\Controllers\Billing\StripeWebhook::class)->confirm_from_browser($sid);
+                } catch (\Throwable $e) {
+                    \Log::warning('precios-tv/listo: no se pudo confirmar', ['error' => $e->getMessage()]);
+
+                    return 'error';
+                }
+            }, 60);
+            if ($status === false) {
+                $status = 'error'; // tope alcanzado
+            }
+        }
+
         // ?src=web cuando el pago viene del landing; sin el, viene de una app.
-        return view('precios-tv-listo', ['src' => (string) $request->query('src', '')]);
+        return view('precios-tv-listo', ['src' => (string) $request->query('src', ''), 'status' => $status]);
     }
 }

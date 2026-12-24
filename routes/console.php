@@ -24,10 +24,10 @@ Schedule::command('yambo:warm-trailers')->dailyAt('04:20')->withoutOverlapping()
 Schedule::command('yambo:search-index')->dailyAt('05:10')->withoutOverlapping();
 
 // Refresca las bases SQLite de CO-MX desde el repo (y reindexa si cambiaron).
-Schedule::command('yambo:refresh-comx')->dailyAt('04:40')->withoutOverlapping();
+Schedule::command('yambo:refresh-comx')->dailyAt('04:40')->withoutOverlapping(180);
 
 // Vigila que el reproductor tenga contenido y el proveedor responda; avisa a Telegram.
-Schedule::command('yambo:monitor-playback')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('yambo:monitor-playback')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Correos de checkout abandonado (+1 h, +24 h, +3 días del intento).
 Schedule::command('yambo:checkout-recovery')->everyFifteenMinutes()->withoutOverlapping();

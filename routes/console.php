@@ -23,5 +23,11 @@ Schedule::command('yambo:warm-trailers')->dailyAt('04:20')->withoutOverlapping()
 // Índice de búsqueda del addon CO-MX (nombres y reparto de TMDB): solo pide lo nuevo o caducado.
 Schedule::command('yambo:search-index')->dailyAt('05:10')->withoutOverlapping();
 
+// Refresca las bases SQLite de CO-MX desde el repo (y reindexa si cambiaron).
+Schedule::command('yambo:refresh-comx')->dailyAt('04:40')->withoutOverlapping();
+
+// Vigila que el reproductor tenga contenido y el proveedor responda; avisa a Telegram.
+Schedule::command('yambo:monitor-playback')->everyFiveMinutes()->withoutOverlapping();
+
 // Correos de checkout abandonado (+1 h, +24 h, +3 días del intento).
 Schedule::command('yambo:checkout-recovery')->everyFifteenMinutes()->withoutOverlapping();

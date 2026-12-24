@@ -12,6 +12,9 @@ return [
     // Ruta absoluta al directorio con los .db de CO-MX.
     'data_dir' => env('COMX_DATA_DIR', '/home/tv/co-mx-work'),
 
+    // Repo del que se descargan las bases en yambo:refresh-comx.
+    'refresh_base' => env('COMX_REFRESH_BASE', 'https://raw.githubusercontent.com/patitogit/CO-MX/main'),
+
     // Fuentes expuestas como catálogos. Cada una: fichero de películas, de
     // series y nombre de la columna PK de la tabla `series` (difiere por fuente).
     'sources' => [

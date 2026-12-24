@@ -46,4 +46,31 @@ return [
         'plan_id' => (int) env('TV_SIGNUP_PROMO_PLAN_ID', 3),
     ],
 
+    /*
+     * Avisos operativos a Telegram (Worker yammbo-alerts). La ruta del webhook
+     * es un secreto compartido y vive solo en .env (YAMBO_ALERTS_PATH); nunca
+     * se registra en logs ni se manda al navegador.
+     */
+    'alerts' => [
+        'url' => env('YAMBO_ALERTS_URL', 'https://yammbo-alerts.yambo-es.workers.dev'),
+        'path' => env('YAMBO_ALERTS_PATH'),
+    ],
+
+    /*
+     * Monitor del reproductor (yambo:monitor-playback). Comprueba el addon
+     * publico, el proveedor MovieMaster, sus CDNs desde el VPS y los avisos de
+     * red bloqueada que manda el reproductor web.
+     */
+    'monitor' => [
+        'base_url' => env('YAMBO_TV_BASE_URL', 'https://yammbo.tv'),
+        'embed_url' => env('YAMBO_MONITOR_EMBED', 'https://api.moviemaster.lat/e/movie/550?autoplay=1'),
+        'cdns' => [
+            'https://latgw.fun/',
+            'https://stream.andromedans.live/',
+        ],
+        'block_window_minutes' => 30,
+        'block_min_installs' => 3,
+        'refresh_max_hours' => 48,
+    ],
+
 ];

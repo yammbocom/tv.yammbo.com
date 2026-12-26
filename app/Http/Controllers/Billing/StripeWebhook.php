@@ -33,6 +33,9 @@ use UnexpectedValueException;
  */
 class StripeWebhook extends Controller
 {
+    /** Importe (en céntimos) y moneda de la última sesión pagada que confirmó el navegador. */
+    public ?array $paid = null;
+
     public function handler(Request $request): Response
     {
         $payload = $request->getContent();
@@ -226,6 +229,7 @@ class StripeWebhook extends Controller
         if ($session->payment_status === 'unpaid') {
             return 'unpaid';
         }
+        $this->paid = ['amount' => (int) $session->amount_total, 'currency' => strtoupper((string) $session->currency)];
         $subId = is_object($session->subscription) ? $session->subscription->id : (string) $session->subscription;
         if (Subscription::where('vendor_slug', 'stripe')->where('vendor_subscription_id', $subId)->exists()) {
             return 'active';

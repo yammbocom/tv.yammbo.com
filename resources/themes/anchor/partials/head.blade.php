@@ -22,6 +22,14 @@
 <x-favicon></x-favicon>
 
 {{-- Social Share Open Graph Meta Tags --}}
+@php
+    // La tarjeta de 1200x630 vale para cualquier página que no traiga imagen propia.
+    if (isset($seo->title) && empty($seo->image)) {
+        $seo->image = asset('/images/og-image.jpg');
+        $seo->image_w = 1200;
+        $seo->image_h = 630;
+    }
+@endphp
 @if(isset($seo->title) && isset($seo->description) && isset($seo->image))
     <meta property="og:title" content="{{ $seo->title }}">
     <meta property="og:url" content="{{ Request::url() }}">
@@ -80,6 +88,8 @@
 @endif
 
 <link rel="preload" as="font" type="font/woff2" href="/fonts/geist/geist-latin.woff2" crossorigin>
+
+@include('partials.meta-pixel')
 
 @livewireStyles
 @vite(['resources/themes/anchor/assets/css/app.css', 'resources/themes/anchor/assets/js/app.js'])

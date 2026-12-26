@@ -18,6 +18,9 @@ return [
     // Hosts que son este mismo origen (no son una fachada/proxy).
     'own_hosts' => ['yammbo.tv', 'www.yammbo.tv', 'tv.yammbo.com'],
 
+    // Píxel de Meta, compartido con Music. Es público (sale en el HTML); vacío = apagado.
+    'meta_pixel_id' => env('META_PIXEL_ID', '796052346437423'),
+
     // 'off' | '302' | '301'
     'legacy_redirect' => env('TV_LEGACY_REDIRECT', 'off'),
 

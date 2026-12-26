@@ -6,8 +6,10 @@ use App\Listeners\LogSuccessfulLogin;
 use App\Listeners\LogSuccessfulLogout;
 use Exception;
 use App\Models\User;
+use App\Support\MetaPixel;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -62,6 +64,9 @@ class AppServiceProvider extends ServiceProvider
         // Register activity log event listeners
         Event::listen(Login::class, LogSuccessfulLogin::class);
         Event::listen(Logout::class, LogSuccessfulLogout::class);
+
+        // Píxel de Meta: el alta web se cuenta en la página siguiente.
+        Event::listen(Registered::class, fn () => MetaPixel::rememberSignup());
 
         Validator::extend('base64image', function ($attribute, $value, $parameters, $validator) {
             $explode = explode(',', $value);

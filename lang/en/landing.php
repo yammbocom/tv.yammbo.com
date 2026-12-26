@@ -153,6 +153,7 @@ return [
 
         'link_terms' => 'Terms of service',
         'link_privacy' => 'Privacy policy',
+        'link_cookies' => 'Cookies',
         'link_refund' => 'Refund policy',
 
         'copyright' => '© :year Yammbo Tv. All rights reserved.',

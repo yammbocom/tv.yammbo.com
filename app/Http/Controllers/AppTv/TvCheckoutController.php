@@ -93,12 +93,13 @@ class TvCheckoutController extends Controller
         // Stripe devuelve aquí con ?session_id: se confirma el pago en el servidor
         // y se activa Premium si el webhook aún no lo hizo (mismo cerrojo que él).
         $status = null;
+        $webhook = app(\App\Http\Controllers\Billing\StripeWebhook::class);
         $sid = (string) $request->query('session_id', '');
         if (preg_match('/^cs_(live|test)_[A-Za-z0-9]{10,200}$/', $sid)) {
             // Tope global: cada visita con id llama a la API de Stripe.
-            $status = RateLimiter::attempt('precios-tv-listo-confirm', 60, function () use ($sid) {
+            $status = RateLimiter::attempt('precios-tv-listo-confirm', 60, function () use ($sid, $webhook) {
                 try {
-                    return app(\App\Http\Controllers\Billing\StripeWebhook::class)->confirm_from_browser($sid);
+                    return $webhook->confirm_from_browser($sid);
                 } catch (\Throwable $e) {
                     \Log::warning('precios-tv/listo: no se pudo confirmar', ['error' => $e->getMessage()]);
 
@@ -111,6 +112,19 @@ class TvCheckoutController extends Controller
         }
 
         // ?src=web cuando el pago viene del landing; sin el, viene de una app.
-        return view('precios-tv-listo', ['src' => (string) $request->query('src', ''), 'status' => $status]);
+        $src = (string) $request->query('src', '');
+
+        // Compra para el píxel de Meta: solo la web y solo si ya está activa. El id
+        // es un hash porque el de la sesión de Stripe no debe salir de aquí.
+        $purchase = null;
+        if ($src === 'web' && $status === 'active' && ($webhook->paid['amount'] ?? 0) > 0) {
+            $purchase = [
+                'id' => 'tv-'.substr(hash('sha256', $sid), 0, 32),
+                'value' => $webhook->paid['amount'] / 100,
+                'currency' => $webhook->paid['currency'],
+            ];
+        }
+
+        return view('precios-tv-listo', ['src' => $src, 'status' => $status, 'purchase' => $purchase]);
     }
 }

@@ -14,7 +14,6 @@
     :seo="[
         'title'         => __('landing.seo.title'),
         'description'   => __('landing.seo.description'),
-        'image'         => asset('/images/yambo-icon.png'),
         'type'          => 'website'
     ]"
 >

@@ -140,6 +140,7 @@ return [
 
         'link_terms' => 'Términos de servicio',
         'link_privacy' => 'Política de privacidad',
+        'link_cookies' => 'Cookies',
         'link_refund' => 'Política de reembolsos',
 
         'copyright' => '© :year Yammbo Tv. Todos los derechos reservados.',

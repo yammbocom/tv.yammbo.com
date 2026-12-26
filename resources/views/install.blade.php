@@ -35,7 +35,7 @@
 @php
     $ogImg = file_exists(public_path('images/og-install.jpg'))
         ? '/images/og-install.jpg'
-        : (file_exists(public_path('images/og-install.png')) ? '/images/og-install.png' : '/images/yambo-icon.png');
+        : (file_exists(public_path('images/og-install.png')) ? '/images/og-install.png' : '/images/og-image.jpg');
     $ogTitle = $isEs ? 'Instala Yammbo Tv en tu televisor' : 'Install Yammbo Tv on your TV';
     $ogDesc  = $isEs
         ? 'Peliculas, series y TV en vivo. Instalala en tu Fire TV Stick, TV Box o Smart TV con el codigo 4874406 en Downloader, o descargala para Android.'
@@ -57,6 +57,7 @@
 <meta name="twitter:description" content="{{ $ogDesc }}">
 <meta name="twitter:image" content="{{ url($ogImg) }}">
 <link rel="icon" href="/images/yambo-icon.png" type="image/png">
+@include('partials.meta-pixel')
 <link rel="preload" href="/fonts/geist/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/noir.css?v={{ filemtime(public_path('css/noir.css')) }}">
 <style>

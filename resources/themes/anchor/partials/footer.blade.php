@@ -9,6 +9,9 @@
             <nav class="flex flex-wrap items-center gap-x-6 gap-y-2">
                 <a href="/privacy" class="link-quiet whitespace-nowrap">{{ __('landing.footer.link_privacy') }}</a>
                 <a href="/terms" class="link-quiet whitespace-nowrap">{{ __('landing.footer.link_terms') }}</a>
+                @if(\App\Support\MetaPixel::allowed(request()))
+                    <a href="#cookie-settings" class="link-quiet whitespace-nowrap">{{ __('landing.footer.link_cookies') }}</a>
+                @endif
                 <a href="/help" class="link-quiet whitespace-nowrap">{{ __('landing.footer.link_help') }}</a>
                 {{-- /install explica como instalar en movil y en TV; la descarga
                      directa del APK deja al usuario sin contexto. --}}

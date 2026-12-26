@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verifica tu correo - Yammbo Tv</title>
+    @include('partials.meta-pixel')
     <link rel="preload" href="/fonts/geist/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/noir.css?v={{ filemtime(public_path('css/noir.css')) }}">
     <style>
@@ -34,7 +35,6 @@
        Si no lo ves, revisa Correo no deseado o Promociones.</p>
     <form method="POST" action="{{ route('app-tv.reenviar-verificacion') }}">
         @csrf
-        <input type="hidden" name="email" value="{{ auth()->user()->email ?? '' }}">
         <button type="submit">Reenviar el correo</button>
     </form>
     <div class="brand">YAMBO TV</div>

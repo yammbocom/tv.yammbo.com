@@ -23,11 +23,14 @@
 <meta property="og:description" content="{{ $ogDesc }}">
 <link rel="canonical" href="{{ url('/install/ios') }}">
 <meta property="og:url" content="{{ url('/install/ios') }}">
-<meta property="og:image" content="{{ url('/images/yambo-icon.png') }}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{{ url('/images/og-image.jpg') }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ $ogTitle }}">
 <meta name="twitter:description" content="{{ $ogDesc }}">
 <link rel="icon" href="/images/yambo-icon.png" type="image/png">
+@include('partials.meta-pixel')
 <link rel="apple-touch-icon" sizes="180x180" href="{{ $appIcon }}">
 <link rel="preload" href="/fonts/geist/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/noir.css?v={{ filemtime(public_path('css/noir.css')) }}">

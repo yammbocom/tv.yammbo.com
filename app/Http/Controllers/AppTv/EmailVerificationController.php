@@ -107,7 +107,8 @@ class EmailVerificationController extends Controller
     /** Reenvia el enlace (desde la web del movil o la app). */
     public function resend(Request $request)
     {
-        $email = strtolower(trim((string) $request->input('email')));
+        // La página de aviso no manda el correo: es el de quien tiene la sesión abierta.
+        $email = strtolower(trim((string) ($request->input('email') ?: $request->user()?->email)));
         $user = $email !== '' ? User::where('email', $email)->first() : null;
 
         // Respuesta neutra: no revelamos si el correo existe

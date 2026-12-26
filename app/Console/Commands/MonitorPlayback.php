@@ -115,6 +115,42 @@ class MonitorPlayback extends Command
         $base = rtrim((string) config('yammbo.monitor.base_url'), '/');
 
         try {
+            $extras = $this->fetchJson($base.'/extras/manifest.json');
+            if (($extras['id'] ?? null) !== 'com.yammbo.extras') {
+                $fail['extras_manifest'] = 'manifest de extras invalido';
+            }
+        } catch (\Throwable $e) {
+            $fail['extras_manifest'] = 'fallo: '.$e->getMessage();
+        }
+
+        try {
+            $yt = $this->fetchJson($base.'/extras/catalog/movie/extra-yt-movies.json');
+            if (count((array) ($yt['metas'] ?? [])) === 0) {
+                $fail['extras_youtube'] = 'catalogo YouTube vacio';
+            }
+        } catch (\Throwable $e) {
+            $fail['extras_youtube'] = 'fallo: '.$e->getMessage();
+        }
+
+        try {
+            $arc = $this->fetchJson($base.'/extras/catalog/movie/extra-archive.json');
+            if (count((array) ($arc['metas'] ?? [])) === 0) {
+                $fail['extras_archive'] = 'catalogo Archive.org vacio';
+            }
+        } catch (\Throwable $e) {
+            $fail['extras_archive'] = 'fallo: '.$e->getMessage();
+        }
+
+        try {
+            $ex = $this->fetchJson($base.'/extras/stream/movie/comx:550.json', 40);
+            if (count((array) ($ex['streams'] ?? [])) === 0) {
+                $fail['extras_proveedores'] = 'fuentes alternativas sin streams';
+            }
+        } catch (\Throwable $e) {
+            $fail['extras_proveedores'] = 'fallo: '.$e->getMessage();
+        }
+
+        try {
             $manifest = $this->fetchJson($base.'/manifest.json');
             $resources = is_array($manifest['resources'] ?? null) ? $manifest['resources'] : [];
             if (count((array) ($manifest['catalogs'] ?? [])) === 0 || ! in_array('catalog', $resources, true) || ! in_array('meta', $resources, true)) {
@@ -228,9 +264,9 @@ class MonitorPlayback extends Command
     }
 
     /** @return array<string,mixed> */
-    private function fetchJson(string $url): array
+    private function fetchJson(string $url, int $timeout = 20): array
     {
-        $res = Http::timeout(20)->acceptJson()->withHeaders(['Cache-Control' => 'no-cache'])->get($url);
+        $res = Http::timeout($timeout)->acceptJson()->withHeaders(['Cache-Control' => 'no-cache'])->get($url);
         if ($res->status() !== 200) {
             throw new \RuntimeException('HTTP '.$res->status());
         }

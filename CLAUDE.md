@@ -2,6 +2,20 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Yammbo Tv current architecture
+
+Read `README.md` and `docs/EXTRAS-AND-MONITORING.md` first. They cover the
+catalog/Premium/extras/IPTV addons, CO-MX refresh, playback monitor and tests.
+Key rules:
+
+- Video must stay client-side. Do not add VPS proxying/transcoding.
+- `/extras/*` and `/iptv/*` are Cloudflare Worker routes, not Laravel.
+- Managed addons: catalog, IPTV, extras; Premium only while subscribed.
+- `yambo:refresh-comx` daily; `yambo:monitor-playback` every 5 min.
+- Front production build: `/root/bin/ai-promote bundle stremio` (never pnpm).
+- Backend deploy: commit/push, pull as `tv`, `config:cache` on config/.env
+  changes, `php -l`, run the affected command, check monitor.
+
 ## Overview
 
 Wave is a Laravel-based SaaS framework that provides essential features for building subscription-based applications. The application uses a modular architecture with themes, plugins, and a custom admin panel built with Filament.

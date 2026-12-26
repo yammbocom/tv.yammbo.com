@@ -4,8 +4,7 @@
 
 # Yammbo Tv
 
-Streaming catalog, metadata and player for the Yammbo TV
-companion — web, mobile and TV app in one.
+Streaming catalog, metadata, player and companion APIs for Yammbo TV.
 
 </div>
 
@@ -13,133 +12,167 @@ companion — web, mobile and TV app in one.
 
 ## Overview
 
-Yammbo Tv is the backend and web player for the `tv.yammbo.com` service.
-It unifies three pieces behind a single domain:
+Yammbo TV is served on **yammbo.tv** (`tv.yammbo.com` stays for existing APKs).
+The Laravel app unifies:
 
-- a **marketing landing**, blog and auth flows,
-- a **Stremio-based** web player for the catalog, meta details, library
-  and in-browser playback,
-- an **admin panel** for content operations and user management,
-- a **mobile / TV APK** companion driven by a dedicated REST API
-  (`/api/app-tv/*`), so a phone can log in, manage the library and
-  pair with a TV set without typing on the set.
+- a marketing landing, auth flows, account/pricing and Stripe billing,
+- a **Stremio-based web player** (fork in `yammbocom/Yammbo-Tv-web`),
+- a catalog and metadata addon backed by TMDB + CO-MX SQLite data,
+- a **Premium streams addon** (`/yp/{token}`, one revocable token per account),
+- an **extras addon** served by Cloudflare Worker (`/extras/*`) with official
+  YouTube catalogs, Archive.org classics, legal free-service links and extra
+  stream providers,
+- live TV from `iptv-org` (`/iptv/*`, Worker) with 1080p/HD catalogs,
+- a mobile/TV REST API (`/api/app-tv/*`) and admin panel.
+
+Video always plays in the viewer's browser. The VPS serves JSON, pages and
+metadata only; it does not proxy or transcode video. The extras Worker proxies
+HLS only to add the `Referer`/`Origin` required by some hosts.
 
 ## Features
 
-- **Unified app**: landing, admin, player SPA and APK endpoints on a
-  single domain, a single session and a single user database.
-- **Yammbo Library**: user-owned "My List" that survives beyond
-  third-party catalog availability. Soft-delete, per-episode progress,
-  Cinemeta auto-sync for series.
-- **Calendar**: upcoming and recent episodes for everything in the
-  library, with day-by-day grouping.
-- **Premium addon policy**: active subscribers automatically get the
-  premium streams addon installed and the free-only YouTube / public-domain
-  addons removed; downgrading reverses the change on next login.
-- **Pricing and checkout**: three-tier plans with direct Stripe Checkout
-  (no trial).
-- **i18n with auto-detect**: interface and subtitle languages are seeded
-  from the user's locale on first load, with EN / ES / PT / FR support.
-- **TV APK pairing** (via `/api/app-tv/*`): JWT-based auth, subscription
-  status polling, remote library sync and progress reporting.
-- **Service-worker invalidation**: every build carries a hash; clients
-  with stale service workers auto-unregister and reload on the next hit.
+- **Unified catalog**: TMDB IDs are canonical; CO-MX supplies catalog data and
+  the Premium addon; extras add free/official sources and fallbacks.
+- **1080p live TV**: quality probed from HLS variants, Full HD/HD catalogs.
+- **Playback guard**: the player probes provider hosts before counting a
+  session; clear VPN/mobile-data notice + retry when the network blocks them.
+- **Real playback telemetry**: only the provider's documented `mm:time` event
+  starts a session; `mm:ended` closes playback.
+- **Yammbo Library**: user-owned list, per-episode progress, soft delete.
+- **Calendar** of upcoming/recent episodes from the library.
+- **Premium policy**: catalog, IPTV and extras are managed automatically;
+  Premium token addon follows the subscription state.
+- **i18n**: EN/ES/PT/FR; locale auto-detected from the injected user.
+- **Service-worker invalidation** by build hash.
 
 ## Tech stack
 
-| Layer              | Choice                                        |
-| ------------------ | --------------------------------------------- |
-| Backend            | PHP 8.2, Laravel 12, Wave (SaaS framework)    |
-| Admin              | Filament 4                                    |
-| Auth               | devdojo/auth + custom JWT for APK             |
-| Player front-end   | Stremio Web SPA fork (React)                  |
-| Build tool         | Webpack (Stremio Web), Vite (Wave)            |
-| Database           | MariaDB 10                                    |
-| HTTP               | Apache 2.4 + PHP-FPM                          |
-| Billing            | Stripe (checkout + webhook)                   |
+| Layer | Choice |
+| --- | --- |
+| Backend | PHP 8.4, Laravel 12, Wave |
+| Admin | Filament 4 |
+| Auth | devdojo/auth + JWT for APKs |
+| Player | Stremio Web fork (React) |
+| Edge | Cloudflare Workers (`yammbo-iptv`, `yammbo-tail`) |
+| Data | MariaDB + CO-MX SQLite (read-only catalog) |
+| Billing | Stripe checkout + webhook |
+
+## Catalog and playback architecture
+
+```
+TMDB ──metadata──┐
+CO-MX SQLite ────┼─► catalog/meta addon (/manifest.json, /catalog, /meta)
+                 └─► Premium addon (/yp/{token})  ─┐
+YouTube/Archive/providers ─► extras Worker (/extras) ─┼─► web player (client side)
+iptv-org + Cloudflare ─────► live Worker (/iptv) ─────┘
+```
+
+- `/extras/*` and `/iptv/*` are Cloudflare Worker routes, not Laravel.
+- `/extras/hls?u=&r=&o=` proxies only HLS playlists/segments and injects the
+  required headers. YouTube and Archive play direct from origin.
+- Provider fallbacks are validated with a Range/video request before shown.
+- No video is downloaded to or relayed through the VPS.
 
 ## Route surface
 
-| Path                                           | Serves                                                     |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| `/`                                            | Marketing landing (redirects to `/app` if signed in)       |
-| `/app`, `/app/`                                | Stremio player SPA                                         |
-| `/app/{path}`                                  | 301 to `/app/#/{path}` (Stremio uses HashRouter)           |
-| `/admin`                                       | Filament admin panel                                       |
-| `/auth/login`, `/auth/register`                | devdojo/auth views                                         |
-| `/pricing`, `/pricing/checkout`                | Plans and direct Stripe checkout                           |
-| `/api/app-tv/whoami`                           | Session identity + subscription status                     |
-| `/api/app-tv/login`, `/register`               | JWT auth for the APK                                       |
-| `/api/app-tv/library[...]`                     | User library read / toggle / progress / episodes           |
-| `/api/app-tv/calendar`                         | Upcoming and recent episodes for the library               |
-| `/manifest.json`, `/catalog/*`, `/meta/*`      | Stremio addon (catalog + metadata)                         |
-| `/webhook/stripe`                              | Stripe billing webhook                                     |
+| Path | Serves |
+| --- | --- |
+| `/`, `/pricing`, `/install` | Marketing, plans, downloads |
+| `/app`, `/app/` | Stremio SPA (auth + email verified) |
+| `/app/{path}` | redirect to `/app/#/{path}` |
+| `/admin` | Filament admin |
+| `/auth/*` | Login, register, reset |
+| `/api/app-tv/*` | Session, subscription, library, calendar, telemetry, APK auth |
+| `/api/app-tv/addon-url` | Tokenized `/yp/{token}/manifest.json` |
+| `/yp/{token}/*` | Premium stream addon |
+| `/manifest.json`, `/catalog/*`, `/meta/*` | Public catalog/meta addon |
+| `/extras/*` | Extras addon (Worker) |
+| `/iptv/*` | Live TV addon (Worker) |
+| `/webhook/stripe` | Stripe webhook |
 
-## Data model (Yammbo tables)
+## Operations
 
-- **`yambo_library`** — `(user_id, meta_id, meta_type)` unique. Stores the
-  poster, title, genres, rating and runtime at add-time so the "My List"
-  row survives catalog changes upstream. `removed_at` implements soft
-  delete; `watched_at` and `watch_progress` track playback state.
-- **`yambo_library_episodes`** — `(user_id, meta_id, season, episode)`
-  unique. Stores per-episode air date, watched timestamp and watch
-  progress. Indexed on `air_date` for the calendar view.
+### CO-MX data refresh
+
+```bash
+php artisan yambo:refresh-comx        # daily 04:40
+```
+
+Downloads all six DBs to `.refresh-*`, checks SQLite integrity and non-empty
+tables, rotates two backups, swaps atomically and reindexes search only when a
+file changed. Marker: `storage/app/comx-refresh.json`.
+
+### Playback monitor
+
+```bash
+php artisan yambo:monitor-playback            # every 5 min
+php artisan yambo:monitor-playback --test-alert
+```
+
+Checks DBs, refresh marker, search index, public addon, extras manifests/catalogs,
+fallback providers, provider embed, provider CDNs and browser-reported blocks.
+State: `storage/app/playback-monitor.json`; Telegram via `YamboAlerts`.
+
+### Schedules
+
+- `yambo:warm-trailers` daily 04:20
+- `yambo:refresh-comx` daily 04:40
+- `yambo:search-index` daily 05:10
+- `yambo:monitor-playback` every 5 minutes
+- `yambo:checkout-recovery` every 15 minutes
+- subscription/deletion/activity/prune jobs daily/hourly as before
+
+### Required environment
+
+`YAMBO_ALERTS_URL`, `YAMBO_ALERTS_PATH` (secret path), optional
+`YAMBO_TV_BASE_URL`, `YAMBO_MONITOR_EMBED`, `COMX_REFRESH_BASE`,
+`COMX_DATA_DIR`. See `.env.example`.
+
+## Data model
+
+- `yambo_library` (`user_id`, `meta_id`, `meta_type` unique): snapshot of
+  poster/title/genres/rating/runtime, `removed_at`, `watched_at`, progress.
+- `yambo_library_episodes`: per-episode air date, watched timestamp, progress.
 
 ## Addon policy
 
-Applied on every login and on subscription-state changes:
+| State | Managed |
+| --- | --- |
+| All users | Catalog (`com.yammbo.tv`), IPTV (`com.yammbo.iptv`), extras (`com.yammbo.extras`) |
+| Premium | + Premium streams (`com.yammbo.premium`, tokenized URL) |
+| Downgrade | Premium addon removed on next policy pass |
 
-| State         | Installed                 | Uninstalled                                          |
-| ------------- | ------------------------- | ---------------------------------------------------- |
-| All users     | Cinemeta, Local Files, OpenSubtitles (never removed) | YouTube (`com.linvo.stremiochannels`), Public Domain Movies (`org.stremio.pubdomainmovies`) |
-| Premium       | + Premium streams addon   | + WatchHub (`org.stremio.watchhub`)                  |
-| Downgrade     | — (premium addon is removed next login) | —                                        |
+External Cinemeta/WatchHub/YouTube/public-domain addons are removed to avoid
+duplicates. `/extras` replaces the YouTube and public-domain addons.
 
 ## Project layout
 
 ```
-app/
-  Http/Controllers/AppTv/          # API for the mobile / TV app
-  Http/Controllers/                # Pricing, billing, webhook, auth
-  Models/                          # Yambo library + episode models
-database/migrations/               # yambo_library, yambo_library_episodes
-resources/
-  themes/anchor/                   # Wave marketing theme overrides
-  views/                           # Pricing, auth, TV-pairing blades
-routes/
-  web.php                          # Landing, /app, /admin, /pricing
-  api.php                          # /api/app-tv/*
-public/app/                        # Built Stremio SPA (immutable per-build)
+app/Console/Commands/             # refresh + monitor + existing jobs
+app/Http/Controllers/AppTv/       # catalog, premium addon, TV API
+app/Services/                     # TMDB, CO-MX, search index
+app/Support/YamboAlerts.php       # Telegram worker client
+config/{comx,yammbo}.php          # data/monitor/alert config
+routes/{web,console,api}.php      # routes and schedules
+public/app/                       # compiled SPA (one folder per build)
 ```
 
-The Stremio front-end source lives in a separate working tree under
-`stremio-web-src/` on the deploy host and is built independently; the
-compiled bundle is copied into `public/app/`.
+The front-end source lives in `yammbocom/Yammbo-Tv-web`; production builds from
+`/home/tv/stremio-web-src` with `/root/bin/ai-promote bundle stremio`.
 
 ## Local development
-
-> The app requires Wave's own environment: DB, mailer and Stripe test
-> keys. Copy `.env.example` and fill it in before running migrations.
 
 ```bash
 composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed
-php artisan jwt:secret           # for the APK auth layer
-npm ci
-npm run dev                       # Vite for Wave theme assets
+php artisan jwt:secret
+npm ci && npm run dev
 php artisan serve
 ```
 
-Run the scheduler (queues + cron) in a separate terminal if needed:
-
-```bash
-php artisan schedule:work
-php artisan queue:work
-```
-
-## Production build
+## Production
 
 ```bash
 composer install --no-dev --optimize-autoloader
@@ -148,18 +181,21 @@ php artisan optimize
 php artisan storage:link
 ```
 
-## Status
+## Known limits / next work
 
-Production. HTTPS with Let's Encrypt. Nightly offsite backups.
+- Provider quality depends on the source; the main provider has no quality
+  URL parameter. 1080p requires a source that carries it.
+- HLS proxy has no signed URLs, host allowlist or segment cache yet.
+- YouTube duration is unavailable from runners; catalogs can include clips.
+- Archive items are often SD and some files are OGV/WebM.
+- Legal links open the official web; they do not play inside the app.
+- No Jellyfin/Plex connector yet.
 
 ## Contact
 
-For bug reports, partnerships or support: **support@yammbo.com**
+support@yammbo.com
 
 ## License
 
-Proprietary. Not for redistribution. Built on open-source and commercial
-upstream components (Wave, Stremio Web, devdojo/auth, Filament); their
-respective licenses apply to the upstream portions of the codebase.
-
-© Yammbo. All rights reserved.
+Proprietary. Upstream Wave/Stremio/devdojo/Filament licenses apply to those
+parts.

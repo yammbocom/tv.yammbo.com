@@ -47,6 +47,7 @@ Route::prefix('app-tv')->group(function () {
         Route::get('avatars', [\App\Http\Controllers\AppTv\AvatarsController::class, 'index'])->middleware('throttle:30,1');
     Route::get('trailer', \App\Http\Controllers\AppTv\TrailerController::class)->middleware('throttle:60,1');
     Route::get('ficha', \App\Http\Controllers\AppTv\FichaController::class)->middleware('throttle:60,1');
+    Route::get('cinema', \App\Http\Controllers\AppTv\CinemaController::class)->middleware('throttle:60,1,app-cinema');
     Route::get('podcasts/home', [\App\Http\Controllers\AppTv\PodcastController::class, 'home'])->middleware('throttle:60,1');
     Route::get('podcasts/search', [\App\Http\Controllers\AppTv\PodcastController::class, 'search'])->middleware('throttle:30,1');
     Route::get('podcasts/show/{browseId}', [\App\Http\Controllers\AppTv\PodcastController::class, 'show'])

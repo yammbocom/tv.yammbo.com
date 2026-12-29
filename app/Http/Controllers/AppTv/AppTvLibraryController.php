@@ -87,8 +87,9 @@ class AppTvLibraryController extends Controller
 
     /**
      * POST /api/app-tv/library/toggle
-     * Body: { meta_id, meta_type, meta_name, meta_poster?, meta_background?, meta_year?, meta_rating?, meta_runtime?, meta_genres? }
+     * Body: { meta_id, meta_type, meta_name, meta_poster?, meta_background?, meta_year?, meta_rating?, meta_runtime?, meta_genres?, in_library? }
      * Si existe y no está removido → lo remueve. Si existe removido → lo re-activa. Si no existe → lo crea.
+     * Con `in_library` se pide el estado final en vez de alternar: repetir la petición no lo deshace.
      */
     public function toggle(Request $request): JsonResponse
     {
@@ -102,6 +103,7 @@ class AppTvLibraryController extends Controller
             'meta_rating' => 'nullable|numeric',
             'meta_runtime' => 'nullable|integer|min:0',
             'meta_genres' => 'nullable|array',
+            'in_library' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -117,10 +119,23 @@ class AppTvLibraryController extends Controller
             ->where('meta_type', $data['meta_type'])
             ->first();
 
+        if (isset($data['in_library'])) {
+            $wanted = (bool) $data['in_library'];
+            $current = $existing !== null && $existing->removed_at === null;
+
+            if ($wanted === $current) {
+                return response()->json($wanted
+                    ? ['action' => 'added', 'item' => $this->formatItem($existing)]
+                    : ['action' => 'removed', 'meta_id' => $data['meta_id']]);
+            }
+        }
+
         if ($existing) {
             if ($existing->removed_at !== null) {
                 // Re-activate
                 DB::table('yambo_library')->where('id', $existing->id)->update([
+                    'meta_name' => $data['meta_name'],
+                    'meta_poster' => $data['meta_poster'] ?? $existing->meta_poster,
                     'removed_at' => null,
                     'added_at' => Carbon::now(),
                     'updated_at' => Carbon::now(),
@@ -179,6 +194,11 @@ class AppTvLibraryController extends Controller
      */
     private function syncSeriesEpisodesFromCinemeta(int $userId, string $metaId): void
     {
+        // Solo conoce ids de IMDb: con los del catálogo propio solo retrasaba el botón.
+        if (! str_starts_with($metaId, 'tt')) {
+            return;
+        }
+
         try {
             $resp = Http::timeout(8)->get("https://v3-cinemeta.strem.io/meta/series/{$metaId}.json");
             if (! $resp->ok()) {

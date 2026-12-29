@@ -3,6 +3,7 @@
 use App\Http\Controllers\AppTv\AppTvAuthController;
 use App\Http\Controllers\AppTv\AppTvLibraryController;
 use App\Http\Controllers\AppTv\AppTvStatusController;
+use App\Http\Controllers\AppTv\AppTvWatchingController;
 use App\Http\Controllers\AppTv\PortalCoreController;
 use Illuminate\Http\Request;
 
@@ -91,6 +92,12 @@ Route::prefix('app-tv')
         Route::post('library/progress', [AppTvLibraryController::class, 'progress']);
         Route::post('library/sync-episodes', [AppTvLibraryController::class, 'syncEpisodes']);
         Route::get('calendar', [AppTvLibraryController::class, 'calendar']);
+
+        // Continuar viendo. Cada pestaña guarda como mucho cada 15 s.
+        Route::get('watching', [AppTvWatchingController::class, 'index']);
+        Route::post('watching', [AppTvWatchingController::class, 'save'])->middleware('throttle:60,1,app-watching');
+        Route::post('watching/remove', [AppTvWatchingController::class, 'remove'])->middleware('throttle:60,1,app-watching-remove');
+        Route::post('watching/import', [AppTvWatchingController::class, 'import'])->middleware('throttle:6,1,app-watching-import');
     });
 
 /*

@@ -321,6 +321,10 @@ class StremioAddonController extends Controller
         }
         unset($video);
 
+        // Un capítulo que aún no se ha emitido no se puede ver: aparece el día del estreno.
+        $limit = now()->addDay()->toIso8601ZuluString();
+        $videos = array_values(array_filter($videos, fn ($v) => ($v['released'] ?? '') <= $limit));
+
         usort($videos, fn ($a, $b) => [$a['season'], $a['episode']] <=> [$b['season'], $b['episode']]);
 
         return $videos;

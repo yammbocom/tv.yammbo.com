@@ -31,3 +31,6 @@ Schedule::command('yambo:monitor-playback')->everyFiveMinutes()->withoutOverlapp
 
 // Correos de checkout abandonado (+1 h, +24 h, +3 días del intento).
 Schedule::command('yambo:checkout-recovery')->everyFifteenMinutes()->withoutOverlapping();
+
+// Portada de podcasts: novedades, portadas propias y comprobación de que cada episodio se reproduce.
+Schedule::command('yambo:podcasts-build --limit=2500')->cron('25 */3 * * *')->withoutOverlapping(120)->runInBackground();

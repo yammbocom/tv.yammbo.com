@@ -52,6 +52,12 @@ class AppTvEdgeCache
             return $response;
         }
 
+        // Una respuesta provisional puede pedir quedarse menos tiempo en el edge.
+        if ($response->headers->has('X-Edge-Ttl')) {
+            $ttl = min($ttl, max(0, (int) $response->headers->get('X-Edge-Ttl')));
+            $response->headers->remove('X-Edge-Ttl');
+        }
+
         $response->headers->remove('Set-Cookie');
         $response->headers->set('Cache-Control', "public, max-age=60, s-maxage={$ttl}");
 

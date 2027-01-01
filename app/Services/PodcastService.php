@@ -11,13 +11,16 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Podcast data for yammbo.tv: listings from the local music.yammbo.com bridge, adapted for the
+ * Podcast data for yammbo.tv: listings from the search service of this server, adapted for the
  * apps (Spanish dates, covers that do not expire, short texts) and with every episode checked, so
  * that nothing that cannot be played is ever listed.
  */
 class PodcastService
 {
     public const HOME_KEY = 'tv_podcasts_home_v4';
+
+    /** yammbo-music-resolver.service (repo yammbo-music-next, resolver/shows.ts): only for this machine. */
+    private const BRIDGE = 'http://127.0.0.1:8795/local/shows';
 
     private const TABLE = 'podcast_videos';
     private const SHOW_KEY = 'tv_podcasts_show_v8_';
@@ -49,7 +52,7 @@ class PodcastService
         }
         $show = $this->fetchShow($id, $status, 15);
         if (empty($show['episodes'])) {
-            // the bridge also says 404 when YouTube fails: a show that worked days ago still exists
+            // a show that worked days ago still exists: YouTube has its bad moments
             if (($show === null && $status !== 404) || Cache::has(self::SEEN_KEY . $id)) {
                 return null;
             }
@@ -120,7 +123,7 @@ class PodcastService
     private function fetchShow(string $id, ?int &$status = null, int $timeout = 25): ?array
     {
         // in Spanish: original titles (in English YouTube serves the channel's translations)
-        $data = $this->bridge('show/' . $id, ['hl' => 'es'], $timeout, $status);
+        $data = $this->bridge('/' . $id, ['hl' => 'es', 'wait' => $timeout], $timeout, $status);
         if (empty($data['podcast'])) {
             return null;
         }
@@ -185,7 +188,7 @@ class PodcastService
             // some may have turned out to be empty since they were stored
             return array_values(array_filter($hit, fn ($it) => ! Cache::has(self::EMPTY_KEY . $it['id'])));
         }
-        $data = $this->bridge('search', ['q' => $q, 'fast' => 1], 25);
+        $data = $this->bridge('', ['q' => $q], 25);
         if ($data === null) {
             return null;
         }
@@ -625,15 +628,11 @@ class PodcastService
         return trim(preg_replace('/\s+/u', ' ', $s));
     }
 
-    /** Calls the local music.yammbo.com bridge (without leaving the server or going through Cloudflare). */
+    /** Asks the search service, without leaving the server. */
     private function bridge(string $path, array $query, int $timeout, ?int &$status = null): ?array
     {
         try {
-            $res = Http::timeout($timeout)
-                ->withoutVerifying()
-                ->withOptions(['curl' => [CURLOPT_RESOLVE => ['music.yammbo.com:443:127.0.0.1']]])
-                ->acceptJson()
-                ->get('https://music.yammbo.com/internal/tv/podcasts/' . $path, $query);
+            $res = Http::timeout($timeout)->acceptJson()->get(self::BRIDGE . $path, $query);
             $status = $res->status();
             return $res->successful() ? $res->json() : null;
         } catch (\Throwable $e) {
